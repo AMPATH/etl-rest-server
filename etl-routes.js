@@ -6604,38 +6604,6 @@ module.exports = (function () {
     },
     {
       method: 'GET',
-      path: '/queue-entry',
-      config: {
-        auth: 'default',
-        handler: async function (request, reply) {
-          const queueService = new ServiceEntry();
-          if (request.query.locationUuid && request.query.serviceUuid) {
-            const locationUuid = request.query.locationUuid;
-            const serviceUuid = request.query.serviceUuid;
-            try {
-              const res = await queueService.getQueueEntriesByLocationAndService(
-                locationUuid,
-                serviceUuid
-              );
-              reply({
-                data: res
-              });
-            } catch (error) {
-              console.error({ error });
-              reply(Boom.badData());
-            }
-          } else {
-            reply(Boom.badData());
-          }
-        },
-        plugins: {},
-        description: "Get a location's service queue",
-        notes: "Returns a location's service queue",
-        tags: ['api']
-      }
-    },
-    {
-      method: 'GET',
       path: '/otp',
       config: {
         auth: 'default',
