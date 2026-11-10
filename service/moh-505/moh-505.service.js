@@ -1,5 +1,4 @@
-import { MultiDatasetPatientlistReport } from '../app/reporting-framework/multi-dataset-patientlist.report';
-import ReportProcessorHelpersService from '../app/reporting-framework/report-processor-helpers.service';
+import { MultiDatasetPatientlistReport } from '../../app/reporting-framework/multi-dataset-patientlist.report';
 
 export class Moh505Service extends MultiDatasetPatientlistReport {
   constructor(reportName, params) {
@@ -15,57 +14,50 @@ export class Moh505Service extends MultiDatasetPatientlistReport {
           if (additionalParams && additionalParams.type === 'patient-list') {
             resolve(results);
           } else {
+            // One summary row per (location, age band) after the
+            // disaggregation pivot; the app merges them into one object.
             let finalResult = [];
-            console.log({ results });
-            const reportProcessorHelpersService = new ReportProcessorHelpersService();
             for (let result of results) {
               if (
-                result.report &&
-                result.report.reportSchemas &&
-                result.report.reportSchemas.main &&
-                result.report.reportSchemas.main.transFormDirectives.joinColumn
+                result.results &&
+                result.results.results &&
+                Array.isArray(result.results.results.results)
               ) {
-                finalResult = reportProcessorHelpersService.joinDataSets(
-                  that.params[
-                    result.report.reportSchemas.main.transFormDirectives
-                      .joinColumnParam
-                  ] ||
-                    result.report.reportSchemas.main.transFormDirectives
-                      .joinColumn,
-                  finalResult,
+                finalResult = finalResult.concat(
                   result.results.results.results
                 );
               }
             }
 
-            resolve({
-              queriesAndSchemas: results,
-              result: finalResult
-            });
+            resolve({ result: finalResult });
           }
         })
         .catch((error) => {
-          console.error('MOH 706 generation error: ', error);
+          console.error('MOH 505 generation error: ', error);
           reject(error);
         });
     });
   }
 
   getPatientListReport(requestParams) {
-    let indicators;
-    if (!requestParams.indicators) {
-      indicators = [];
-    } else {
-      indicators = requestParams.indicators.split(',');
-    }
+    const indicators =
+      requestParams && requestParams.indicators
+        ? requestParams.indicators.split(',')
+        : [];
 
     return new Promise((resolve, reject) => {
-      this.generatePatientListReport(indicators)
+      super
+        .generatePatientListReport(indicators)
         .then((results) => {
-          resolve(results);
+          resolve({
+            results: {
+              results: results.result,
+              totalCount: results.totalCount
+            }
+          });
         })
         .catch((err) => {
-          resolve('Error', err);
+          reject(err);
         });
     });
   }

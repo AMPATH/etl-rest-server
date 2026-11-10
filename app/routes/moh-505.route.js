@@ -1,13 +1,21 @@
 var authorizer = require('../../authorization/etl-authorizer');
 var etlHelpers = require('../../etl-helpers');
 var preRequest = require('../../pre-request-processing');
-import { Lab706Service } from '../../service/lab-706.service';
+var _ = require('underscore');
+import { Moh505Service } from '../../service/moh-505/moh-505.service';
+
+var privileges = authorizer.getAllPrivileges();
 
 const routes = [
   {
     method: 'GET',
-    path: '/moh-505',
+    path: '/etl/moh-505',
     config: {
+      plugins: {
+        hapiAuthorization: {
+          role: privileges.canViewClinicDashBoard
+        }
+      },
       handler: function (request, reply) {
         preRequest.resolveLocationIdsToLocationUuids(request, function () {
           let requestParams = Object.assign({}, request.query, request.params);
@@ -17,7 +25,7 @@ const routes = [
             requestParams
           );
 
-          let service = new Lab706Service(
+          let service = new Moh505Service(
             'MOH-505-report',
             reportParams.requestParams
           );
@@ -31,9 +39,9 @@ const routes = [
             });
         });
       },
-      description: 'Lab 706 blood chemistry aggregated report',
+      description: 'MOH 505 IDSR weekly epidemic monitoring report',
       notes:
-        'Returns total exams, max and min blood sugar grouped by test datetime',
+        'Returns one summary row per location with disease indicators disaggregated into < 5 years / >= 5 years age bands (dc__age_range__<band>__<indicator> columns) for the selected period and locations',
       tags: ['api'],
       validate: {
         options: {
@@ -45,46 +53,68 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/moh-505/patient-list',
+    path: '/etl/moh-505/patient-list',
     config: {
+      plugins: {
+        hapiAuthorization: {
+          role: privileges.canViewClinicDashBoard
+        }
+      },
       handler: function (request, reply) {
-        if (request.query.locationUuids) {
-          if (request.query['startDate']) {
+        if (request.query.locationUuids && request.query.startDate) {
+          preRequest.resolveLocationIdsToLocationUuids(request, function () {
             let requestParams = Object.assign(
               {},
               request.query,
               request.params
             );
+            requestParams.startDate = requestParams.startDate.split('T')[0];
+            requestParams.endDate = requestParams.endDate.split('T')[0];
+            requestParams.startIndex = Number(requestParams.startIndex || 0);
+            requestParams.limit = Number(requestParams.limit || 50);
 
-            let requestCopy = _.cloneDeep(requestParams);
             let reportParams = etlHelpers.getReportParams(
-              request.query.reportName,
-              ['startDate', 'endDate', 'locationUuids', 'locations'],
+              'moh505AgeDisaggregation',
+              ['startDate', 'endDate', 'locationUuids'],
               requestParams
             );
 
-            let report = 'MOH-505-report';
+            let requestCopy = _.cloneDeep(requestParams);
             requestCopy.locations = reportParams.requestParams.locations;
-            let service = new Lab706Service(report, requestCopy);
+            requestCopy.limitParam = requestParams.limit;
+            requestCopy.offSetParam = requestParams.startIndex;
+
+            let service = new Moh505Service(
+              'moh505AgeDisaggregation',
+              requestCopy
+            );
 
             service
-              .getPatientListReport(requestParams)
+              .getPatientListReport(requestCopy)
               .then((result) => {
                 reply(result);
               })
               .catch((error) => {
-                console.error('Error: ', error);
+                console.error('MOH 505 patient list error: ', error);
                 reply(error);
               });
-          } else {
-            reply('Misssing location or service params');
-          }
+          });
+        } else {
+          reply('Missing location or service params');
         }
       },
-      description: 'Service Queue Daily report Patient List',
-      notes: 'Service Queue Daily report Patient List',
-      tags: ['api']
+      description: 'MOH 505 IDSR report patient list',
+      notes:
+        'Returns the paginated MOH 240 register rows for the supplied dc__age_range__ indicators behind the MOH 505 weekly figures',
+      tags: ['api'],
+      validate: {
+        options: {
+          allowUnknown: true
+        },
+        params: {}
+      }
     }
   }
 ];
+
 exports.routes = (server) => server.route(routes);

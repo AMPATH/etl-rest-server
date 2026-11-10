@@ -2,7 +2,7 @@
   "name": "moh505AgeDisaggregation",
   "version": "1.0",
   "tag": "",
-  "description": "",
+  "description": "MOH 505 age-band aggregate: pivots the encounter-grain moh505ReportBase rows into one summary row per (location, age band), with every indicator counted as DISTINCT persons flagged positive (COUNT(DISTINCT CASE WHEN flag > 0 THEN person_id END)) so a patient with several flagged encounters in the period counts once - the flat table is encounter-grain, the register counts cases. transFormDirectives pivot age_range into dc__age_range__0_to_4__<indicator> / dc__age_range__5_and_above__<indicator> columns keyed on location_id (report-processor-helpers tranform), which is the app contract the MOH-505 screen binds. Patient-list drill-downs generate from moh505PatientList joined per person.",
   "uses": [
     {
       "name": "moh505ReportBase",
@@ -32,7 +32,7 @@
       "alias": "aefi",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.aefi > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.aefi > 0 THEN b.person_id END)"
       }
     },
     {
@@ -40,7 +40,7 @@
       "alias": "acute_jaundice",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.acute_jaundice > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.acute_jaundice > 0 THEN b.person_id END)"
       }
     },
     {
@@ -48,7 +48,7 @@
       "alias": "acute_malnutrition",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.acute_malnutrition > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.acute_malnutrition > 0 THEN b.person_id END)"
       }
     },
     {
@@ -56,7 +56,7 @@
       "alias": "anthrax",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.anthrax > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.anthrax > 0 THEN b.person_id END)"
       }
     },
     {
@@ -64,7 +64,7 @@
       "alias": "cholera",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.cholera > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.cholera > 0 THEN b.person_id END)"
       }
     },
     {
@@ -72,7 +72,7 @@
       "alias": "dengue",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.dengue > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.dengue > 0 THEN b.person_id END)"
       }
     },
     {
@@ -80,7 +80,7 @@
       "alias": "dysentery_bacillary",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.dysentery_bacillary > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.dysentery_bacillary > 0 THEN b.person_id END)"
       }
     },
     {
@@ -88,7 +88,7 @@
       "alias": "measles",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.measles > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.measles > 0 THEN b.person_id END)"
       }
     },
     {
@@ -96,7 +96,7 @@
       "alias": "maternal_deaths",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.maternal_deaths > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.maternal_deaths > 0 THEN b.person_id END)"
       }
     },
     {
@@ -104,7 +104,7 @@
       "alias": "neonatal_deaths",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.neonatal_deaths > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.neonatal_deaths > 0 THEN b.person_id END)"
       }
     },
     {
@@ -112,7 +112,7 @@
       "alias": "neonatal_tetanus",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.neonatal_tetanus > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.neonatal_tetanus > 0 THEN b.person_id END)"
       }
     },
     {
@@ -120,7 +120,7 @@
       "alias": "plague",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.plague > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.plague > 0 THEN b.person_id END)"
       }
     },
     {
@@ -128,7 +128,7 @@
       "alias": "rabies",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.rabies > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.rabies > 0 THEN b.person_id END)"
       }
     },
     {
@@ -136,7 +136,7 @@
       "alias": "typhoid",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.typhoid > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.typhoid > 0 THEN b.person_id END)"
       }
     },
     {
@@ -144,7 +144,7 @@
       "alias": "yellow_fever",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.yellow_fever > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.yellow_fever > 0 THEN b.person_id END)"
       }
     },
     {
@@ -152,7 +152,7 @@
       "alias": "malaria_microscopy_tested",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.malaria_microscopy_tested > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.malaria_microscopy_tested > 0 THEN b.person_id END)"
       }
     },
     {
@@ -160,7 +160,7 @@
       "alias": "malaria_microscopy_positive",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.malaria_microscopy_positive > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.malaria_microscopy_positive > 0 THEN b.person_id END)"
       }
     },
     {
@@ -168,7 +168,7 @@
       "alias": "malaria_mrdt_tested",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.malaria_mrdt_tested > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.malaria_mrdt_tested > 0 THEN b.person_id END)"
       }
     },
     {
@@ -176,7 +176,7 @@
       "alias": "malaria_mrdt_positive",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.malaria_mrdt_positive > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.malaria_mrdt_positive > 0 THEN b.person_id END)"
       }
     },
     {
@@ -184,7 +184,7 @@
       "alias": "bacterial_meningitis",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.bacterial_meningitis > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.bacterial_meningitis > 0 THEN b.person_id END)"
       }
     },
     {
@@ -192,7 +192,7 @@
       "alias": "meningitis_no_csf",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.meningitis_no_csf > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.meningitis_no_csf > 0 THEN b.person_id END)"
       }
     },
     {
@@ -200,7 +200,7 @@
       "alias": "typhoid_lab_tested",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.typhoid_lab_tested > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.typhoid_lab_tested > 0 THEN b.person_id END)"
       }
     },
     {
@@ -208,7 +208,7 @@
       "alias": "typhoid_lab_positive",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "SUM(b.typhoid_lab_positive > 0)"
+        "expression": "COUNT(DISTINCT CASE WHEN b.typhoid_lab_positive > 0 THEN b.person_id END)"
       }
     }
   ],
@@ -218,17 +218,12 @@
   },
   "transFormDirectives": {
     "joinColumn": "location_id",
-    "skipColumns": [
-      "person_id",
-      "person_uuid",
-      "encounter_id",
-      "encounter_datetime"
-    ],
+    "skipColumns": [],
     "disaggregationColumns": ["age_range"]
   },
   "dynamicJsonQueryGenerationDirectives": {
     "patientListGenerator": {
-      "useTemplate": "lab-706-patient-list-template",
+      "useTemplate": "moh505PatientList",
       "useTemplateVersion": "1.0",
       "generatingDirectives": {
         "joinDirectives": {

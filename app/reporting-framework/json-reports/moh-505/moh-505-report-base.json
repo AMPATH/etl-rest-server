@@ -2,42 +2,19 @@
   "name": "moh505ReportBase",
   "version": "1.0",
   "tag": "",
+  "description": "Base dataset for the MOH 505 IDSR weekly report over the encounter-grain etl.flat_moh_505_weekly_v2 table (raw facts + 0/1 indicator flags only; one row per year_week/person/encounter, written by generate_moh_505_weekly_report_v2). Age-band aggregation lives in aggregations/moh-505-report-disaggregation.json; the MOH 240 register presentation lives in moh-505-patient-list-template.json. endDate filter widens to < DATE_ADD(endDate, INTERVAL 1 DAY) - encounter_datetime is a DATETIME and the routes send date-only params, so a plain <= endDate collapsed same-day windows to midnight-only matches (lab706Base v2.6 precedent). age_range is a case_statement column so patient-list drill-downs can filter it directly (the query generator expands case columns into the WHERE clause). Indicator flags are unscoped by encounter type by design for now - generate_moh_505_weekly_report_v2 joins flat_obs without an encounter_type IN (...) filter (owner decision 2026-11); revisit once the IDSR form's encounter types are pinned.",
   "uses": [],
   "sources": [
     {
       "table": "etl.flat_moh_505_weekly_v2",
       "alias": "fm"
-    },
-    {
-      "table": "amrs.person",
-      "alias": "p",
-      "join": {
-        "type": "LEFT",
-        "joinCondition": "fm.person_id = p.person_id"
-      }
-    },
-    {
-      "table": "amrs.encounter",
-      "alias": "e",
-      "join": {
-        "type": "LEFT",
-        "joinCondition": "fm.encounter_id = e.encounter_id"
-      }
-    },
-    {
-      "table": "amrs.location",
-      "alias": "l",
-      "join": {
-        "type": "INNER",
-        "joinCondition": "fm.location_id = l.location_id"
-      }
     }
   ],
   "columns": [
     {
       "type": "simple_column",
-      "alias": "date_created",
-      "column": "fm.date_created"
+      "alias": "person_uuid",
+      "column": "fm.person_uuid"
     },
     {
       "type": "simple_column",
@@ -58,6 +35,11 @@
       "type": "simple_column",
       "alias": "location_id",
       "column": "fm.location_id"
+    },
+    {
+      "type": "simple_column",
+      "alias": "year_week",
+      "column": "fm.year_week"
     },
     {
       "type": "simple_column",
@@ -185,16 +167,6 @@
       "column": "fm.typhoid_lab_positive"
     },
     {
-      "type": "simple_column",
-      "alias": "dead",
-      "column": "p.dead"
-    },
-    {
-      "type": "simple_column",
-      "alias": "cause_of_death",
-      "column": "p.cause_of_death"
-    },
-    {
       "type": "derived_column",
       "alias": "age_range",
       "expressionType": "case_statement",
@@ -222,7 +194,7 @@
       },
       {
         "filterType": "tableColumns",
-        "conditionExpression": "fm.encounter_datetime <= ?",
+        "conditionExpression": "fm.encounter_datetime < DATE_ADD(?, INTERVAL 1 DAY)",
         "parameterName": "endDate"
       },
       {
