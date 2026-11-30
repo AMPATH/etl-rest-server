@@ -92,15 +92,25 @@ export class LabClient {
   }
   getPostRequest(payload, endpoint) {
     try {
-      return axios.post(endpoint, querystring.stringify(payload), {
-        headers: {
-          apikey: this.config.apiKey,
-          'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        timeout: 40000,
-        // request-promise (without json: true) resolved with the raw body string
-        transformResponse: [(data) => data]
-      });
+      return axios
+        .post(endpoint, querystring.stringify(payload), {
+          headers: {
+            apikey: this.config.apiKey,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          timeout: 40000,
+          // request-promise (without json: true) resolved with the raw body string
+          transformResponse: [(data) => data]
+        })
+        .then((res) => {
+          try {
+            return typeof res.data === 'string'
+              ? JSON.parse(res.data)
+              : res.data;
+          } catch (e) {
+            return res.data;
+          }
+        });
     } catch (error) {
       console.log('getPostRequestError', error.message);
     }
