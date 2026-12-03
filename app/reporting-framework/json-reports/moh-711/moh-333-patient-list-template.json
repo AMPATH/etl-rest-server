@@ -12,7 +12,7 @@
   ],
   "sources": [
     {
-      "dataSet": "maternityBase",
+      "table": "etl.flat_moh_711",
       "alias": "a"
     },
     {
@@ -89,9 +89,12 @@
       "column": "a.encounter_id"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "admission_date",
-      "column": "a.maternity_admission_date"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "MIN(CASE WHEN a.encounter_type = 273 THEN a.encounter_datetime END)"
+      }
     },
     {
       "type": "simple_column",
@@ -405,9 +408,12 @@
       "column": "a.counselled_on_infant_feeding"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "delivery_conducted_by",
-      "column": "a.delivery_conducted_by"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "if(o.concept_id = 12092, o.value_text, NULL)"
+      }
     },
     {
       "type": "simple_column",
@@ -415,14 +421,20 @@
       "column": "a.birth_notification_number"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "discharge_date",
-      "column": "a.discharge_date"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "MAX(CASE WHEN a.encounter_type = 274 THEN a.encounter_datetime END)"
+      }
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "discharge_status",
-      "column": "a.discharge_status"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "CASE WHEN o.value_coded = 159 THEN 'Dead' WHEN o.value_coded = 8701 THEN 'Alive' ELSE NULL END"
+      }
     },
     {
       "type": "simple_column",
