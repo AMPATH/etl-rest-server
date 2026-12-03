@@ -111,7 +111,7 @@
     {
       "type": "simple_column",
       "alias": "hb",
-      "column": "m.haemoglobin"
+      "column": "m.hb"
     },
     {
       "type": "derived_column",
@@ -477,9 +477,12 @@
       "column": "m.deworming"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "ipt_dose",
-      "column": "m.ipt_dose"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "IF(m.ipt_dose = 1, 'Y', 'N')"
+      }
     },
     {
       "type": "simple_column",
@@ -492,9 +495,12 @@
       "column": "m.supplimentation"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "llitns",
-      "column": "m.llins_anc_clients"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "IF(m.llins_anc_clients = 1, 'Y', 'N')"
+      }
     },
     {
       "type": "simple_column",
@@ -527,7 +533,7 @@
     "conditions": [
       {
         "filterType": "tableColumns",
-        "conditionExpression": "m.encounter_type in (195,264, 265)"
+        "conditionExpression": "m.encounter_type in (195,264, 265,316)"
       },
       {
         "filterType": "tableColumns",
@@ -548,6 +554,6 @@
   },
   "groupBy": {
     "groupParam": "groupByParam",
-    "columns": ["m.person_id"]
+    "columns": ["m.person_id", "m.encounter_type"]
   }
 }

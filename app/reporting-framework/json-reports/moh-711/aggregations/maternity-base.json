@@ -16,6 +16,14 @@
         "type": "LEFT",
         "joinCondition": "m.person_id = hiv.person_id AND m.encounter_id = hiv.encounter_id  AND hiv.hiv_test_type IS NOT NULL AND hiv.hiv_test_type != ''"
       }
+    },
+    {
+      "table": "amrs.obs",
+      "alias": "o",
+      "join": {
+        "type": "LEFT",
+        "joinCondition": "m.person_id = o.person_id AND o.encounter_id = m.encounter_id AND o.voided = 0 AND o.concept_id IN (12092, 10938)"
+      }
     }
   ],
   "columns": [
@@ -298,9 +306,12 @@
       "column": "m.counselled_on_infant_feeding"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "delivery_conducted_by",
-      "column": "m.delivery_conducted_by"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "if(o.concept_id = 12092, o.value_text, NULL)"
+      }
     },
     {
       "type": "simple_column",
@@ -308,14 +319,20 @@
       "column": "m.birth_notification_number"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "discharge_date",
-      "column": "m.discharge_date"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "MAX(CASE WHEN m.encounter_type = 274 THEN m.encounter_datetime END)"
+      }
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "discharge_status",
-      "column": "m.discharge_status"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "CASE WHEN o.value_coded = 159 THEN 'Dead' WHEN o.value_coded = 8701 THEN 'Alive' ELSE NULL END"
+      }
     },
     {
       "type": "simple_column",
