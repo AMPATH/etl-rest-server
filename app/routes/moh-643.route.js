@@ -71,7 +71,7 @@ const routes = [
       },
       description: 'MOH-643 laboratory commodity patient list',
       notes:
-        'One row per patient; test counts on the line sum to the monthly cell',
+        'One row per test, ordered by visit date. Test patients are excluded.',
       tags: ['api', 'moh-643'],
       validate: {
         options: { allowUnknown: true }
