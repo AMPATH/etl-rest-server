@@ -2,7 +2,7 @@
   "name": "moh_643_patient_list_template",
   "version": "1.0",
   "tag": "moh_643_patient_list_template",
-  "description": "MOH 643 patient list. One row per patient; test counts are summed on the line.",
+  "description": "MOH 643 patient list. One row per test, ordered by visit date.",
   "sources": [
     {
       "table": "amrs.person",
@@ -50,9 +50,6 @@
       }
     }
   ],
-  "groupBy": {
-    "columns": ["t1.person_id"]
-  },
   "paging": {
     "offSetParam": "startIndex",
     "limitParam": "limit"

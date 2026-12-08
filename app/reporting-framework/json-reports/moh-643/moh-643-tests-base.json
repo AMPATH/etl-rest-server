@@ -2,7 +2,7 @@
   "name": "moh643TestsBase",
   "version": "1.0",
   "tag": "",
-  "description": "MOH 643 lab commodity tests from etl.flat_moh_706_report. qty_used = tests_done (1 test = 1 unit).",
+  "description": "MOH 643 lab commodity tests from etl.flat_moh_706_report. qty_used = tests_done (1 test = 1 unit). Test patients (person attribute type 28) are excluded.",
   "uses": [],
   "sources": [
     {
@@ -476,6 +476,10 @@
         "filterType": "tableColumns",
         "conditionExpression": "l.uuid in ?",
         "parameterName": "locationUuids"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person_attribute pa WHERE pa.person_id = f.person_id AND pa.person_attribute_type_id = 28 AND pa.voided = 0 AND pa.value = 'true')"
       }
     ]
   },

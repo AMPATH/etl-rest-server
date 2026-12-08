@@ -206,6 +206,35 @@ function reverseInventory(body) {
   });
 }
 
+/**
+ * FCDRR / logistics report JSON from Odoo.
+ * Calls GET /ampath/inventory/reports/<slug>
+ *
+ * @param {string} slug - moh647|moh710-logistics|moh730b|tb-fcdrr|moh743|moh643b|moh747a|moh734
+ * @param {object} filters
+ * @param {string} filters.company_external_id
+ * @param {string} filters.date_from - YYYY-MM-DD
+ * @param {string} filters.date_to - YYYY-MM-DD
+ */
+function getInventoryReport(slug, filters) {
+  var odooConfig = getOdooConfig();
+  var qs = {};
+  if (filters) {
+    if (filters.company_external_id)
+      qs.company_external_id = filters.company_external_id;
+    if (filters.date_from) qs.date_from = filters.date_from;
+    if (filters.date_to) qs.date_to = filters.date_to;
+  }
+  return odooRequest(
+    'GET',
+    odooConfig.host + '/ampath/inventory/reports/' + encodeURIComponent(slug),
+    {
+      qs: qs,
+      headers: authHeaders(odooConfig)
+    }
+  );
+}
+
 module.exports = {
   getBillingByPatient: getBillingByPatient,
   getBillingByOrder: getBillingByOrder,
@@ -214,5 +243,6 @@ module.exports = {
   getInventoryBatches: getInventoryBatches,
   getInventoryQuantity: getInventoryQuantity,
   dispenseInventory: dispenseInventory,
-  reverseInventory: reverseInventory
+  reverseInventory: reverseInventory,
+  getInventoryReport: getInventoryReport
 };
