@@ -19,6 +19,59 @@ var inventoryStockQuery = {
   lot_name: Joi.string().optional().description('Optional lot name filter')
 };
 
+var inventoryReportQuery = {
+  company_external_id: Joi.string()
+    .required()
+    .description('OpenMRS order location UUID'),
+  date_from: Joi.string().required().description('Period start YYYY-MM-DD'),
+  date_to: Joi.string().required().description('Period end YYYY-MM-DD')
+};
+
+var inventoryReportSlugs = [
+  'moh647',
+  'moh710-logistics',
+  'moh730b',
+  'tb-fcdrr',
+  'moh743',
+  'moh643b',
+  'moh747a',
+  'moh734'
+];
+
+function inventoryReportRoute(slug) {
+  return {
+    method: 'GET',
+    path: '/etl/odoo/inventory/reports/' + slug,
+    config: {
+      handler: function (request, reply) {
+        var q = request.query;
+        odooProxyService
+          .getInventoryReport(slug, {
+            company_external_id: q.company_external_id,
+            date_from: q.date_from,
+            date_to: q.date_to
+          })
+          .then(function (result) {
+            reply(result);
+          })
+          .catch(function (err) {
+            handleError(err, reply);
+          });
+      },
+      description: 'Proxy Odoo FCDRR / logistics report JSON (' + slug + ')',
+      notes:
+        'Proxies to Odoo GET /ampath/inventory/reports/' +
+        slug +
+        '. Returns report envelope with A–J (or logistics) lines.',
+      tags: ['api', 'odoo', 'inventory', 'reports'],
+      validate: {
+        options: { allowUnknown: true },
+        query: inventoryReportQuery
+      }
+    }
+  };
+}
+
 var routes = [
   {
     method: 'GET',
@@ -306,7 +359,7 @@ var routes = [
       }
     }
   }
-];
+].concat(inventoryReportSlugs.map(inventoryReportRoute));
 
 exports.routes = function (server) {
   server.route(routes);
