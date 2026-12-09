@@ -419,6 +419,38 @@
       "expressionOptions": {
         "expression": "IF(b.status_id = 9472 AND b.on_supplemental = 1 AND b.preg_lact = 1, 1, NULL)"
       }
+    },
+    {
+      "type": "derived_column",
+      "alias": "cd4",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT COALESCE(CAST(f.cd4_count AS CHAR), CASE f.cd4_lateral_flow WHEN 1415 THEN '<200' WHEN 1254 THEN '>200' END) FROM etl.flat_labs_and_imaging f WHERE f.person_id = b.patient_id AND (f.cd4_count IS NOT NULL OR f.cd4_lateral_flow IS NOT NULL) AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "cd4_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(f.test_datetime) FROM etl.flat_labs_and_imaging f WHERE f.person_id = b.patient_id AND (f.cd4_count IS NOT NULL OR f.cd4_lateral_flow IS NOT NULL) AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "vl",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT f.hiv_viral_load FROM etl.flat_labs_and_imaging f WHERE f.person_id = b.patient_id AND f.hiv_viral_load IS NOT NULL AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "vl_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(f.test_datetime) FROM etl.flat_labs_and_imaging f WHERE f.person_id = b.patient_id AND f.hiv_viral_load IS NOT NULL AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
     }
   ],
   "filters": {

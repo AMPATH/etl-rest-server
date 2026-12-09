@@ -226,6 +226,14 @@
     },
     {
       "type": "derived_column",
+      "alias": "vl_not_eligible",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "COALESCE(SUM(b.vl_not_eligible), 0)"
+      }
+    },
+    {
+      "type": "derived_column",
       "alias": "vl_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {

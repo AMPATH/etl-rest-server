@@ -491,6 +491,10 @@
       {
         "filterType": "tableColumns",
         "conditionExpression": "hm.on_art_this_month = 1 AND hm.status = 'active' AND fhs.med_pickup_rtc_date is null AND DATEDIFF(hm.rtc_date, hm.encounter_date) > 167"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = hm.person_id AND vp.voided = 1)"
       }
     ]
   },

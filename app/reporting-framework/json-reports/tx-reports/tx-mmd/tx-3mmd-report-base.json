@@ -495,6 +495,10 @@
       {
         "filterType": "tableColumns",
         "conditionExpression": "((fhs.med_pickup_rtc_date IS NOT NULL) OR (fhs.med_pickup_rtc_date IS NULL AND DATEDIFF(hm.rtc_date, hm.encounter_date) BETWEEN 84 AND 111))"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = hm.person_id AND vp.voided = 1)"
       }
     ]
   },

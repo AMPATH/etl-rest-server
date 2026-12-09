@@ -2,26 +2,18 @@
   "name": "careTreatmentPatientList",
   "version": "1.0",
   "tag": "care_and_treatment",
-  "description": "Care & Treatment and ARV Management linelist: the clients behind one figure ({indicator}, a flag of careTreatmentBase), narrowed to an age band, sex and MCH/PMTCT unless they are 'all', with their names and identifiers. The service checks every value against the known flags and bands before they reach the query, as they are put in as text.",
+  "description": "Care & Treatment and ARV Management linelist: one page of the clients behind one figure (careTreatmentPage, which filters, sorts and pages careTreatmentBase), with their identifiers and their latest BP, RBS and TPT regimen looked up for that page's rows only. The service checks every value against the known flags and bands before they reach the query, as they are put in as text.",
   "uses": [
     {
-      "name": "careTreatmentBase",
+      "name": "careTreatmentPage",
       "version": "1.0",
       "type": "dataset_def"
     }
   ],
   "sources": [
     {
-      "dataSet": "careTreatmentBase",
+      "dataSet": "careTreatmentPage",
       "alias": "b"
-    },
-    {
-      "table": "amrs.person_name",
-      "alias": "pn",
-      "join": {
-        "type": "LEFT",
-        "joinCondition": "pn.person_name_id = (SELECT pn2.person_name_id FROM amrs.person_name pn2 WHERE pn2.person_id = b.person_id AND pn2.voided = 0 ORDER BY pn2.preferred DESC, pn2.person_name_id DESC LIMIT 1)"
-      }
     }
   ],
   "columns": [
@@ -36,12 +28,9 @@
       "column": "b.patient_uuid"
     },
     {
-      "type": "derived_column",
+      "type": "simple_column",
       "alias": "full_name",
-      "expressionType": "simple_expression",
-      "expressionOptions": {
-        "expression": "CONCAT_WS(' ', pn.given_name, pn.middle_name, pn.family_name)"
-      }
+      "column": "b.full_name"
     },
     {
       "type": "derived_column",
@@ -123,9 +112,12 @@
       "column": "b.months_dispensed"
     },
     {
-      "type": "simple_column",
+      "type": "derived_column",
       "alias": "who_stage",
-      "column": "b.who_stage"
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "COALESCE(b.who_stage, (SELECT who_s.cur_who_stage FROM etl.flat_hiv_summary_v15b who_s WHERE who_s.person_id = b.person_id AND who_s.cur_who_stage IS NOT NULL AND who_s.encounter_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY who_s.encounter_datetime DESC, who_s.encounter_id DESC LIMIT 1))"
+      }
     },
     {
       "type": "simple_column",
@@ -161,11 +153,6 @@
       "type": "simple_column",
       "alias": "on_tb_treatment",
       "column": "b.on_tb_treatment"
-    },
-    {
-      "type": "simple_column",
-      "alias": "started_tpt",
-      "column": "b.started_tpt"
     },
     {
       "type": "simple_column",
@@ -219,16 +206,6 @@
     },
     {
       "type": "simple_column",
-      "alias": "latest_cd4",
-      "column": "b.latest_cd4"
-    },
-    {
-      "type": "simple_column",
-      "alias": "latest_cd4_date",
-      "column": "b.latest_cd4_date"
-    },
-    {
-      "type": "simple_column",
       "alias": "death_date",
       "column": "b.death_date"
     },
@@ -259,33 +236,90 @@
       "expressionOptions": {
         "expression": "(SELECT cn.name FROM amrs.concept_name cn WHERE cn.concept_id = b.cause_of_death_id AND cn.voided = 0 ORDER BY cn.locale_preferred DESC, cn.concept_name_id LIMIT 1)"
       }
+    },
+    {
+      "type": "derived_column",
+      "alias": "bp_systolic",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT bp_o.value_numeric FROM amrs.obs bp_o WHERE bp_o.voided = 0 AND bp_o.person_id = b.person_id AND bp_o.concept_id = 5085 AND bp_o.value_numeric > 0 AND bp_o.obs_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) AND EXISTS (SELECT 1 FROM amrs.obs bp_x WHERE bp_x.encounter_id = bp_o.encounter_id AND bp_x.person_id = bp_o.person_id AND bp_x.concept_id = 5086 AND bp_x.voided = 0 AND bp_x.value_numeric > 0) ORDER BY bp_o.obs_datetime DESC, bp_o.obs_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "bp_diastolic",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT bp_d.value_numeric FROM amrs.obs bp_d WHERE bp_d.encounter_id = (SELECT bp_o.encounter_id FROM amrs.obs bp_o WHERE bp_o.voided = 0 AND bp_o.person_id = b.person_id AND bp_o.concept_id = 5085 AND bp_o.value_numeric > 0 AND bp_o.obs_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) AND EXISTS (SELECT 1 FROM amrs.obs bp_x WHERE bp_x.encounter_id = bp_o.encounter_id AND bp_x.person_id = bp_o.person_id AND bp_x.concept_id = 5086 AND bp_x.voided = 0 AND bp_x.value_numeric > 0) ORDER BY bp_o.obs_datetime DESC, bp_o.obs_id DESC LIMIT 1) AND bp_d.person_id = b.person_id AND bp_d.concept_id = 5086 AND bp_d.voided = 0 AND bp_d.value_numeric > 0 ORDER BY bp_d.obs_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "bp_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(bp_o.obs_datetime) FROM amrs.obs bp_o WHERE bp_o.voided = 0 AND bp_o.person_id = b.person_id AND bp_o.concept_id = 5085 AND bp_o.value_numeric > 0 AND bp_o.obs_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) AND EXISTS (SELECT 1 FROM amrs.obs bp_x WHERE bp_x.encounter_id = bp_o.encounter_id AND bp_x.person_id = bp_o.person_id AND bp_x.concept_id = 5086 AND bp_x.voided = 0 AND bp_x.value_numeric > 0) ORDER BY bp_o.obs_datetime DESC, bp_o.obs_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "weight",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT wt_o.value_numeric FROM amrs.obs wt_o WHERE wt_o.voided = 0 AND wt_o.person_id = b.person_id AND wt_o.concept_id = 5089 AND wt_o.value_numeric > 0 AND wt_o.obs_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY wt_o.obs_datetime DESC, wt_o.obs_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "height",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT ht_o.value_numeric FROM amrs.obs ht_o WHERE ht_o.voided = 0 AND ht_o.person_id = b.person_id AND ht_o.concept_id = 5090 AND ht_o.value_numeric > 0 AND ht_o.obs_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY ht_o.obs_datetime DESC, ht_o.obs_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "rbs",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT rbs_f.rbs FROM etl.flat_labs_and_imaging rbs_f WHERE rbs_f.person_id = b.person_id AND rbs_f.rbs IS NOT NULL AND rbs_f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY rbs_f.test_datetime DESC, rbs_f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "rbs_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(rbs_f.test_datetime) FROM etl.flat_labs_and_imaging rbs_f WHERE rbs_f.person_id = b.person_id AND rbs_f.rbs IS NOT NULL AND rbs_f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY rbs_f.test_datetime DESC, rbs_f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "simple_column",
+      "alias": "tpt_start_date",
+      "column": "b.tpt_start_date"
+    },
+    {
+      "type": "derived_column",
+      "alias": "tpt_regimen",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT CASE tpt_s.tb_prophylaxis_medication WHEN 59 THEN '6H (Isoniazid)' WHEN 60 THEN '6H (Isoniazid)' WHEN 607 THEN '3HP (Isoniazid + Rifapentine)' WHEN 282 THEN '3RH (Rifampicin + Isoniazid)' WHEN 608 THEN '3RH (Rifampicin + Isoniazid)' ELSE (SELECT tpt_dr.name FROM amrs.drug tpt_dr WHERE tpt_dr.drug_id = tpt_s.tb_prophylaxis_medication) END FROM etl.flat_hiv_summary_v15b tpt_s WHERE tpt_s.person_id = b.person_id AND tpt_s.tb_prophylaxis_medication IS NOT NULL AND tpt_s.encounter_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY tpt_s.encounter_datetime DESC, tpt_s.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "simple_column",
+      "alias": "tpt_completion_date",
+      "column": "b.tpt_completion_date"
     }
   ],
-  "filters": {
-    "conditionJoinOperator": "and",
-    "conditions": [
-      {
-        "filterType": "tableColumns",
-        "conditionExpression": "b.{indicator} = 1"
-      },
-      {
-        "filterType": "tableColumns",
-        "conditionExpression": "('{ageBand}' = 'all' OR b.age_band = '{ageBand}')"
-      },
-      {
-        "filterType": "tableColumns",
-        "conditionExpression": "('{gender}' = 'all' OR b.gender = '{gender}')"
-      },
-      {
-        "filterType": "tableColumns",
-        "conditionExpression": "('{mch}' = 'all' OR b.mch = 1)"
-      }
-    ]
-  },
   "orderBy": {
     "columns": [
       {
         "column": "full_name",
+        "order": "asc"
+      },
+      {
+        "column": "person_id",
         "order": "asc"
       }
     ]

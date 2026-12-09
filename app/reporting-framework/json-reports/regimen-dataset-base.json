@@ -254,6 +254,10 @@
         "filterType": "tableColumns",
         "conditionExpression": "hmsd.location_id in ?",
         "parameterName": "locations"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = hmsd.person_id AND vp.voided = 1)"
       }
     ]
   }
