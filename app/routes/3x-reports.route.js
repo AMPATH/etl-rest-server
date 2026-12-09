@@ -1845,6 +1845,105 @@ const routes = [
       notes: 'Returns moh-368 register',
       tags: ['api']
     }
+  },
+
+  {
+    method: 'GET',
+    path: '/moh-405-register',
+    config: {
+      handler: async function (request, reply) {
+        const service = new MOHRegistersService();
+        if (
+          request.query.locationUuids &&
+          request.query.startDate &&
+          request.query.endDate
+        ) {
+          const locationUuid = request.query.locationUuids;
+          const startDate = request.query.startDate;
+          const endDate = request.query.endDate;
+          const res = await service.getMoh405Register(
+            locationUuid,
+            startDate,
+            endDate
+          );
+          reply({
+            data: res
+          });
+        } else {
+          reply(Boom.badData());
+        }
+      },
+      plugins: {},
+      description: 'Get moh-405 register',
+      notes: 'Returns moh-405 register',
+      tags: ['api']
+    }
+  },
+
+  {
+    method: 'GET',
+    path: '/moh-406-register',
+    config: {
+      handler: async function (request, reply) {
+        const service = new MOHRegistersService();
+        if (
+          request.query.locationUuids &&
+          request.query.startDate &&
+          request.query.endDate
+        ) {
+          const locationUuid = request.query.locationUuids;
+          const startDate = request.query.startDate;
+          const endDate = request.query.endDate;
+          const res = await service.getMoh406Register(
+            locationUuid,
+            startDate,
+            endDate
+          );
+          reply({
+            data: res
+          });
+        } else {
+          reply(Boom.badData());
+        }
+      },
+      plugins: {},
+      description: 'Get moh-406 register',
+      notes: 'Returns moh-406 register',
+      tags: ['api']
+    }
+  },
+
+  {
+    method: 'GET',
+    path: '/moh-333-register',
+    config: {
+      handler: async function (request, reply) {
+        const service = new MOHRegistersService();
+        if (
+          request.query.locationUuids &&
+          request.query.startDate &&
+          request.query.endDate
+        ) {
+          const locationUuid = request.query.locationUuids;
+          const startDate = request.query.startDate;
+          const endDate = request.query.endDate;
+          const res = await service.getMoh333Register(
+            locationUuid,
+            startDate,
+            endDate
+          );
+          reply({
+            data: res
+          });
+        } else {
+          reply(Boom.badData());
+        }
+      },
+      plugins: {},
+      description: 'Get moh-333 register',
+      notes: 'Returns moh-333 register',
+      tags: ['api']
+    }
   }
 ];
 
