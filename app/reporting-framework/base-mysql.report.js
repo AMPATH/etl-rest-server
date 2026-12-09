@@ -732,6 +732,7 @@ import * as moh_731_v2023_moh_729b_infant_encounters from '../../service/moh-731
 import * as care_and_treatment_base from '../../service/care-and-treatment/care-and-treatment-base.json';
 import * as care_and_treatment_aggregate from '../../service/care-and-treatment/care-and-treatment-aggregate.json';
 import * as care_and_treatment_patient_list from '../../service/care-and-treatment/care-and-treatment-patient-list.json';
+import * as care_and_treatment_page from '../../service/care-and-treatment/care-and-treatment-page.json';
 import * as presumptive_tb_encounters from '../../service/tb-registers/presumptive-tb/presumptive-tb-encounters.json';
 import * as presumptive_tb_base from '../../service/tb-registers/presumptive-tb/presumptive-tb-base.json';
 import * as moh_731_v2023_art_monthly_base from '../../service/moh-731/ver-2023/art/art-monthly-base.json';
@@ -3727,6 +3728,7 @@ export class BaseMysqlReport {
         case 'careTreatmentPatientList':
           resolve({
             main: this.cloneJsonSchema(care_and_treatment_patient_list),
+            careTreatmentPage: this.cloneJsonSchema(care_and_treatment_page),
             careTreatmentBase: this.cloneJsonSchema(care_and_treatment_base)
           });
           break;

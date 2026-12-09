@@ -158,10 +158,47 @@
       "expressionOptions": {
         "expression": "if(ob.concept_id = 11931 OR (ob.concept_id = 10988 and ob.value_coded = 11931) OR (ob.concept_id = 10988 and ob.value_coded = 10991) OR (ob.concept_id = 10988 and ob.value_coded = 10992) OR (ob.concept_id = 10988 and ob.value_coded = 11940) OR (ob.concept_id = 10988 and ob.value_coded = 11938) OR (ob.concept_id = 10988 and ob.value_coded IN (10989, 10990)), 1, NULL)"
       }
+    },
+    {
+      "type": "derived_column",
+      "alias": "cd4",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT COALESCE(CAST(f.cd4_count AS CHAR), CASE f.cd4_lateral_flow WHEN 1415 THEN '<200' WHEN 1254 THEN '>200' END) FROM etl.flat_labs_and_imaging f WHERE f.person_id = d.person_id AND (f.cd4_count IS NOT NULL OR f.cd4_lateral_flow IS NOT NULL) AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "cd4_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(f.test_datetime) FROM etl.flat_labs_and_imaging f WHERE f.person_id = d.person_id AND (f.cd4_count IS NOT NULL OR f.cd4_lateral_flow IS NOT NULL) AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "vl",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT f.hiv_viral_load FROM etl.flat_labs_and_imaging f WHERE f.person_id = d.person_id AND f.hiv_viral_load IS NOT NULL AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "vl_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "(SELECT DATE(f.test_datetime) FROM etl.flat_labs_and_imaging f WHERE f.person_id = d.person_id AND f.hiv_viral_load IS NOT NULL AND f.test_datetime < DATE_ADD('{endDate}', INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
     }
   ],
   "filters": {
     "conditionJoinOperator": "and",
-    "conditions": []
+    "conditions": [
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = d.person_id AND vp.voided = 1)"
+      }
+    ]
   }
 }

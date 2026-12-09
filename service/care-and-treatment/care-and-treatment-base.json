@@ -2,7 +2,7 @@
   "name": "careTreatmentBase",
   "version": "1.0",
   "tag": "care_and_treatment",
-  "description": "Care & Treatment and ARV Management, sections 1.1-1.7 and PMTCT VL tracking: the active clients at the locations in the HIV monthly report dataset (etl.hiv_monthly_report_dataset_frozen) for the month ending on endDate -- one row per client -- who started ART this month or are on ART this month, as MOH 731 3.1 and 3.2 count them. Active means seen within 30 days of the appointment, so defaulters of 0-30 days are included. Each client carries an age band, sex, whether they count under MCH/PMTCT and a 1/0 flag per figure; the totals sum the flags and the linelist lists the clients with a 1, so the two always agree. WHO stage, CD4, breastfeeding and the refill date come from the client's row in etl.flat_hiv_summary_v15b at that encounter, and stability from its latest non-voided 12108 / 12127 obs (as MOH 731 3.5). The inflows and losses (1.5-1.7) compare with the client's row for the month before (p): last month's TX_CURR at this facility (its locations share a parent) who are not on ART now are TX_ML, by their status now; clients back on ART after being a defaulter or LTFU are TX_RTT; and those on ART here now, not last month, who are neither new nor back, transferred in. Losses are kept in the population too, so it is the clients on ART this month or last.",
+  "description": "Care & Treatment and ARV Management, sections 1.1-1.7 and PMTCT VL tracking: the active clients at the locations in the HIV monthly report dataset (etl.hiv_monthly_report_dataset_frozen) for the month ending on endDate -- one row per client -- who started ART this month or are on ART this month, as MOH 731 3.1 and 3.2 count them. Active means seen within 30 days of the appointment, so defaulters of 0-30 days are included. Each client carries an age band, sex, whether they count under MCH/PMTCT and a 1/0 flag per figure; the totals sum the flags and the linelist lists the clients with a 1, so the two always agree. CD4 (a count or a lateral flow <200 / >200, whichever is latest; CD4 % apart) and the viral load are each the client's latest result in etl.flat_labs_and_imaging up to endDate, by test_datetime. WHO stage, breastfeeding and the refill date come from the client's row in etl.flat_hiv_summary_v15b at that encounter, and stability from its latest non-voided 12108 / 12127 obs (as MOH 731 3.5). The inflows and losses (1.5-1.7) compare with the client's row for the month before (p): last month's TX_CURR at this facility (its locations share a parent) who are not on ART now are TX_ML, by their status now; clients back on ART after being a defaulter or LTFU are TX_RTT; and those on ART here now, not last month, who are neither new nor back, transferred in. Losses are kept in the population too, so it is the clients on ART this month or last.",
   "uses": [],
   "sources": [
     {
@@ -79,6 +79,30 @@
       "join": {
         "type": "LEFT",
         "joinCondition": "h.status = 'dead' AND pe.person_id = h.person_id"
+      }
+    },
+    {
+      "table": "etl.flat_labs_and_imaging",
+      "alias": "cd4l",
+      "join": {
+        "type": "LEFT",
+        "joinCondition": "cd4l.encounter_id = (SELECT f.encounter_id FROM etl.flat_labs_and_imaging f WHERE f.person_id = h.person_id AND (f.cd4_count IS NOT NULL OR f.cd4_lateral_flow IS NOT NULL) AND f.test_datetime < DATE_ADD(h.endDate, INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "table": "etl.flat_labs_and_imaging",
+      "alias": "cd4p",
+      "join": {
+        "type": "LEFT",
+        "joinCondition": "cd4p.encounter_id = (SELECT f.encounter_id FROM etl.flat_labs_and_imaging f WHERE f.person_id = h.person_id AND f.cd4_percent IS NOT NULL AND f.test_datetime < DATE_ADD(h.endDate, INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
+      }
+    },
+    {
+      "table": "etl.flat_labs_and_imaging",
+      "alias": "vll",
+      "join": {
+        "type": "LEFT",
+        "joinCondition": "vll.encounter_id = (SELECT f.encounter_id FROM etl.flat_labs_and_imaging f WHERE f.person_id = h.person_id AND f.hiv_viral_load IS NOT NULL AND f.test_datetime < DATE_ADD(h.endDate, INTERVAL 1 DAY) ORDER BY f.test_datetime DESC, f.encounter_id DESC LIMIT 1)"
       }
     }
   ],
@@ -187,7 +211,7 @@
       "alias": "cd4",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH), fhs.cd4_1, NULL)"
+        "expression": "COALESCE(CAST(cd4l.cd4_count AS CHAR), CASE cd4l.cd4_lateral_flow WHEN 1415 THEN '<200' WHEN 1254 THEN '>200' END)"
       }
     },
     {
@@ -195,16 +219,13 @@
       "alias": "cd4_date",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH), DATE(fhs.cd4_1_date), NULL)"
+        "expression": "DATE(cd4l.test_datetime)"
       }
     },
     {
-      "type": "derived_column",
+      "type": "simple_column",
       "alias": "cd4_percent",
-      "expressionType": "simple_expression",
-      "expressionOptions": {
-        "expression": "IF(fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH), fhs.cd4_percent_1, NULL)"
-      }
+      "column": "cd4p.cd4_percent"
     },
     {
       "type": "derived_column",
@@ -239,24 +260,16 @@
       }
     },
     {
-      "type": "derived_column",
-      "alias": "started_tpt",
-      "expressionType": "simple_expression",
-      "expressionOptions": {
-        "expression": "IF(COALESCE(h.started_ipt_this_month = 1, 0) = 1, 'Yes', 'No')"
-      }
-    },
-    {
       "type": "simple_column",
       "alias": "vl_1",
-      "column": "h.vl_1"
+      "column": "vll.hiv_viral_load"
     },
     {
       "type": "derived_column",
       "alias": "vl_1_date",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "DATE(h.vl_1_date)"
+        "expression": "DATE(vll.test_datetime)"
       }
     },
     {
@@ -315,22 +328,6 @@
       "expressionType": "simple_expression",
       "expressionOptions": {
         "expression": "IF(DATEDIFF(h.rtc_date, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date)) >= 0, FLOOR(DATEDIFF(h.rtc_date, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date)) / 30), NULL)"
-      }
-    },
-    {
-      "type": "derived_column",
-      "alias": "latest_cd4",
-      "expressionType": "simple_expression",
-      "expressionOptions": {
-        "expression": "fhs.cd4_1"
-      }
-    },
-    {
-      "type": "derived_column",
-      "alias": "latest_cd4_date",
-      "expressionType": "simple_expression",
-      "expressionOptions": {
-        "expression": "DATE(fhs.cd4_1_date)"
       }
     },
     {
@@ -394,7 +391,7 @@
       "alias": "tx_new_cd4_lt_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH) AND fhs.cd4_1 < 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH) AND (cd4l.cd4_count < 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1415)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -402,7 +399,7 @@
       "alias": "tx_new_cd4_ge_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH) AND fhs.cd4_1 >= 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH) AND (cd4l.cd4_count >= 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1254)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -410,7 +407,7 @@
       "alias": "tx_new_cd4_percent",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND NOT (fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)) AND fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND NOT (cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)) AND cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH), 0) = 1, 1, 0)"
       }
     },
     {
@@ -418,7 +415,7 @@
       "alias": "tx_new_cd4_unknown",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND NOT (fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)) AND NOT (fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.started_art_this_month = 1 AND NOT (cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)) AND NOT (cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= DATE_SUB(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), INTERVAL 3 MONTH)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -570,7 +567,15 @@
       "alias": "vl_eligible",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(((COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) AND vll.encounter_id IS NULL) OR (COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 AND (vll.encounter_id IS NULL OR vll.test_datetime < COALESCE(h.arv_first_regimen_start_date, h.arv_start_date))) OR ((COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 OR (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1)) AND vll.test_datetime >= COALESCE(h.arv_first_regimen_start_date, h.arv_start_date) AND vll.test_datetime < DATE_ADD(DATE_SUB(h.endDate, INTERVAL CASE WHEN vll.hiv_viral_load >= 200 THEN 3 WHEN (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) THEN 6 ELSE 12 END MONTH), INTERVAL 1 DAY)), 0) = 1, 0) = 1, 1, 0)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "vl_not_eligible",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND NOT (COALESCE(((COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) AND vll.encounter_id IS NULL) OR (COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 AND (vll.encounter_id IS NULL OR vll.test_datetime < COALESCE(h.arv_first_regimen_start_date, h.arv_start_date))) OR ((COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 OR (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1)) AND vll.test_datetime >= COALESCE(h.arv_first_regimen_start_date, h.arv_start_date) AND vll.test_datetime < DATE_ADD(DATE_SUB(h.endDate, INTERVAL CASE WHEN vll.hiv_viral_load >= 200 THEN 3 WHEN (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) THEN 6 ELSE 12 END MONTH), INTERVAL 1 DAY)), 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
@@ -578,7 +583,7 @@
       "alias": "vl_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -586,7 +591,7 @@
       "alias": "vl_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -594,7 +599,7 @@
       "alias": "vl_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -602,7 +607,7 @@
       "alias": "vl_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -610,7 +615,7 @@
       "alias": "vl_none",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.eligible_for_vl = 1 AND NOT (COALESCE(h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL, 0) = 1), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND NOT (COALESCE((vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL, 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
@@ -650,7 +655,7 @@
       "alias": "rtt_3_5_cd4_lt_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date AND fhs.cd4_1 < 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date AND (cd4l.cd4_count < 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1415)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -658,7 +663,7 @@
       "alias": "rtt_3_5_cd4_ge_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date AND fhs.cd4_1 >= 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date AND (cd4l.cd4_count >= 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1254)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -666,7 +671,7 @@
       "alias": "rtt_3_5_cd4_percent",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND NOT (COALESCE(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date, 0) = 1) AND fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= p.rtc_date, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND NOT (COALESCE(cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date, 0) = 1) AND cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= p.rtc_date, 0) = 1, 1, 0)"
       }
     },
     {
@@ -674,7 +679,7 @@
       "alias": "rtt_3_5_cd4_unknown",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND NOT (COALESCE(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date, 0) = 1) AND NOT (COALESCE(fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= p.rtc_date, 0) = 1), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) BETWEEN 90 AND 179 AND NOT (COALESCE(cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date, 0) = 1) AND NOT (COALESCE(cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= p.rtc_date, 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
@@ -690,7 +695,7 @@
       "alias": "rtt_6_plus_cd4_lt_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date AND fhs.cd4_1 < 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date AND (cd4l.cd4_count < 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1415)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -698,7 +703,7 @@
       "alias": "rtt_6_plus_cd4_ge_200",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date AND fhs.cd4_1 >= 200, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date AND (cd4l.cd4_count >= 200 OR (cd4l.cd4_count IS NULL AND cd4l.cd4_lateral_flow = 1254)), 0) = 1, 1, 0)"
       }
     },
     {
@@ -706,7 +711,7 @@
       "alias": "rtt_6_plus_cd4_percent",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND NOT (COALESCE(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date, 0) = 1) AND fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= p.rtc_date, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND NOT (COALESCE(cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date, 0) = 1) AND cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= p.rtc_date, 0) = 1, 1, 0)"
       }
     },
     {
@@ -714,7 +719,7 @@
       "alias": "rtt_6_plus_cd4_unknown",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND NOT (COALESCE(fhs.cd4_1 IS NOT NULL AND fhs.cd4_1_date >= p.rtc_date, 0) = 1) AND NOT (COALESCE(fhs.cd4_percent_1 IS NOT NULL AND fhs.cd4_percent_1_date >= p.rtc_date, 0) = 1), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(h.started_art_this_month, 0) = 0 AND COALESCE(p.status IN ('defaulter', 'ltfu'), 0) = 1 AND DATEDIFF(h.encounter_date, p.rtc_date) >= 180 AND NOT (COALESCE(cd4l.encounter_id IS NOT NULL AND cd4l.test_datetime >= p.rtc_date, 0) = 1) AND NOT (COALESCE(cd4p.encounter_id IS NOT NULL AND cd4p.test_datetime >= p.rtc_date, 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
@@ -842,7 +847,7 @@
       "alias": "pmtct_pregnant_vl",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL, 0) = 1, 1, 0)"
       }
     },
     {
@@ -850,7 +855,7 @@
       "alias": "pmtct_pregnant_known_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -858,7 +863,7 @@
       "alias": "pmtct_pregnant_known_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -866,7 +871,7 @@
       "alias": "pmtct_pregnant_known_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -874,7 +879,7 @@
       "alias": "pmtct_pregnant_known_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -882,7 +887,7 @@
       "alias": "pmtct_pregnant_new_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -890,7 +895,7 @@
       "alias": "pmtct_pregnant_new_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -898,7 +903,7 @@
       "alias": "pmtct_pregnant_new_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -906,7 +911,7 @@
       "alias": "pmtct_pregnant_new_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND h.pregnant_this_month = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -914,7 +919,7 @@
       "alias": "pmtct_bf_vl",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL, 0) = 1, 1, 0)"
       }
     },
     {
@@ -922,7 +927,7 @@
       "alias": "pmtct_bf_known_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -930,7 +935,7 @@
       "alias": "pmtct_bf_known_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -938,7 +943,7 @@
       "alias": "pmtct_bf_known_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -946,7 +951,7 @@
       "alias": "pmtct_bf_known_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -954,7 +959,7 @@
       "alias": "pmtct_bf_new_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -962,7 +967,7 @@
       "alias": "pmtct_bf_new_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -970,7 +975,7 @@
       "alias": "pmtct_bf_new_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -978,7 +983,7 @@
       "alias": "pmtct_bf_new_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND fhs.is_mother_breastfeeding = 1 AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -986,7 +991,7 @@
       "alias": "pmtct_other_vl",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL, 0) = 1, 1, 0)"
       }
     },
     {
@@ -994,7 +999,7 @@
       "alias": "pmtct_other_known_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1002,7 +1007,7 @@
       "alias": "pmtct_other_known_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1010,7 +1015,7 @@
       "alias": "pmtct_other_known_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1018,7 +1023,7 @@
       "alias": "pmtct_other_known_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))) AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1026,7 +1031,7 @@
       "alias": "pmtct_other_new_lt_50",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 < 50, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load < 50, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1034,7 +1039,7 @@
       "alias": "pmtct_other_new_50_199",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 50 AND 199, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 50 AND 199, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1042,7 +1047,7 @@
       "alias": "pmtct_other_new_200_999",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 BETWEEN 200 AND 999, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load BETWEEN 200 AND 999, 0) = 1, 1, 0)"
       }
     },
     {
@@ -1050,7 +1055,23 @@
       "alias": "pmtct_other_new_ge_1000",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND h.vl_in_past_year = 1 AND h.vl_1 IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND h.vl_1 >= 1000, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND h.gender = 'F' AND FLOOR(h.age) >= 10 AND NOT COALESCE(h.pregnant_this_month = 1, 0) = 1 AND NOT COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1 AND (kid.person_id IS NOT NULL OR fhs.edd BETWEEN DATE_SUB(h.endDate, INTERVAL 24 MONTH) AND h.endDate) AND (vll.test_datetime >= DATE_SUB(h.endDate, INTERVAL 12 MONTH)) AND vll.hiv_viral_load IS NOT NULL AND NOT COALESCE(LEAST(COALESCE(h.enrollment_date, '9999-12-31'), COALESCE(fhs.hiv_start_date, '9999-12-31'), COALESCE(COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), '9999-12-31')) < IF(COALESCE(h.pregnant_this_month = 1, 0) = 1, COALESCE(DATE_SUB(fhs.edd, INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 9 MONTH)), COALESCE(DATE_SUB(COALESCE(kid.birthdate, fhs.edd), INTERVAL 280 DAY), DATE_SUB(h.endDate, INTERVAL 33 MONTH))), 0) = 1 AND vll.hiv_viral_load >= 1000, 0) = 1, 1, 0)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "tpt_start_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "DATE(h.ipt_start_date)"
+      }
+    },
+    {
+      "type": "derived_column",
+      "alias": "tpt_completion_date",
+      "expressionType": "simple_expression",
+      "expressionOptions": {
+        "expression": "DATE(h.ipt_completion_date)"
       }
     }
   ],
@@ -1074,6 +1095,10 @@
       {
         "filterType": "tableColumns",
         "conditionExpression": "((h.status = 'active' AND h.started_art_this_month = 1) OR (h.status = 'active' AND h.on_art_this_month = 1) OR (p.status = 'active' AND p.on_art_this_month = 1))"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = h.person_id AND vp.voided = 1)"
       }
     ]
   }
