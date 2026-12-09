@@ -505,6 +505,10 @@
         "filterType": "tableColumns",
         "conditionExpression": "iitless3tx.location_id IN ?",
         "parameterName": "locations"
+      },
+      {
+        "filterType": "tableColumns",
+        "conditionExpression": "NOT EXISTS (SELECT 1 FROM amrs.person vp WHERE vp.person_id = hm.person_id AND vp.voided = 1)"
       }
     ]
   },
