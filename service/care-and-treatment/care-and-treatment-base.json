@@ -567,7 +567,7 @@
       "alias": "vl_eligible",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND COALESCE(((COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) AND vll.encounter_id IS NULL) OR (COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 AND (vll.encounter_id IS NULL OR vll.test_datetime < COALESCE(h.arv_first_regimen_start_date, h.arv_start_date))) OR ((COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 OR (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1)) AND vll.test_datetime >= COALESCE(h.arv_first_regimen_start_date, h.arv_start_date) AND vll.test_datetime < DATE_ADD(DATE_SUB(h.endDate, INTERVAL CASE WHEN vll.hiv_viral_load >= 200 THEN 3 WHEN (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) THEN 6 ELSE 12 END MONTH), INTERVAL 1 DAY)), 0) = 1, 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND NOT (COALESCE(h.started_art_this_month, 0) = 1 OR COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) < 3, 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
@@ -575,7 +575,7 @@
       "alias": "vl_not_eligible",
       "expressionType": "simple_expression",
       "expressionOptions": {
-        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND NOT (COALESCE(((COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) AND vll.encounter_id IS NULL) OR (COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 AND (vll.encounter_id IS NULL OR vll.test_datetime < COALESCE(h.arv_first_regimen_start_date, h.arv_start_date))) OR ((COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) >= 3, 0) = 1 OR (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1)) AND vll.test_datetime >= COALESCE(h.arv_first_regimen_start_date, h.arv_start_date) AND vll.test_datetime < DATE_ADD(DATE_SUB(h.endDate, INTERVAL CASE WHEN vll.hiv_viral_load >= 200 THEN 3 WHEN (COALESCE(h.pregnant_this_month = 1, 0) = 1 OR COALESCE(fhs.is_mother_breastfeeding = 1, 0) = 1) THEN 6 ELSE 12 END MONTH), INTERVAL 1 DAY)), 0) = 1), 0) = 1, 1, 0)"
+        "expression": "IF(COALESCE(h.status = 'active' AND h.on_art_this_month = 1 AND (COALESCE(h.started_art_this_month, 0) = 1 OR COALESCE(TIMESTAMPDIFF(MONTH, COALESCE(h.arv_first_regimen_start_date, h.arv_start_date), h.endDate) < 3, 0) = 1), 0) = 1, 1, 0)"
       }
     },
     {
