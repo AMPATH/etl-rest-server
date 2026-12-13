@@ -93,7 +93,9 @@ try {
           Authorization: 'Basic ' + authBuffer
         }
       };
-      var key = username;
+      // Key the cached OpenMRS session by username AND password, so a cached
+      // session is only reused when the caller presents the correct password.
+      var key = cache.credentialsKey(username, password);
       if (config.openmrs.https) {
         https = require('https');
       }
