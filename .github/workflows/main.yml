@@ -9,30 +9,30 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [12.x, 10.x]
+        # package.json requires Node >= 18; test the minimum and current LTS lines.
+        node-version: [18.x, 22.x, 24.x]
     steps:
       - uses: actions/checkout@v4
-      - name: Cache node modules
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
       - name: Node ${{ matrix.node-version }}
-        uses: actions/setup-node@v1
+        uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+          cache: npm
       - name: copy config.json file
         uses: canastro/copy-file-action@master
         with:
           source: 'conf/config.example.json'
           target: 'conf/config.json'
       - name: Install all dependencies
-        run: npm i
+        # --legacy-peer-deps matches docker/etl-rest-server/Dockerfile: hapi-swagger@4
+        # declares peer deps on hapi 9-13 while this project uses hapi 16, and
+        # npm >= 7 fails with ERESOLVE otherwise.
+        run: npm i --legacy-peer-deps
       - name: Install node-gyp
         run: npm install -g node-gyp
       - name: Prettier check
         run: npm run prettier:check
+      - name: Run tests
+        run: npm test
       - name: Start server
         run: npm start
