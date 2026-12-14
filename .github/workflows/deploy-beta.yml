@@ -59,7 +59,10 @@ jobs:
           file: docker/etl-rest-server/Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
           push: true
-          tags: ampathke/etl-services:beta
+          # Every merge to master is published as both beta and latest.
+          tags: |
+            ampathke/etl-services:beta
+            ampathke/etl-services:latest
       -
         name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
