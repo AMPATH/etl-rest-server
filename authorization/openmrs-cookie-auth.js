@@ -12,7 +12,7 @@
  */
 var http = require('http');
 var https = require('https');
-var Boom = require('boom');
+var Boom = require('@hapi/boom');
 var config = require('../conf/config');
 var authorizer = require('./etl-authorizer');
 var requestConfig = require('../request-config');
@@ -93,26 +93,34 @@ function validateSession(jsessionId, callback) {
     });
 }
 
+// Promise form of validateSession.
+function validateSessionAsync(jsessionId) {
+  return new Promise(function (resolve, reject) {
+    validateSession(jsessionId, function (err, currentUser) {
+      return err ? reject(err) : resolve(currentUser);
+    });
+  });
+}
+
 function scheme(server, options) {
   return {
-    authenticate: function (request, reply) {
+    authenticate: async function (request, h) {
       var jsessionId = getJsessionId(request.headers.cookie);
       if (!jsessionId) {
         // Not a cookie request: let the next strategy try.
-        return reply(Boom.unauthorized(null, SCHEME));
+        throw Boom.unauthorized(null, SCHEME);
       }
-      validateSession(jsessionId, function (err, currentUser) {
-        if (err) {
-          console.error('OpenMRS cookie authentication error:', err.message);
-          return reply(Boom.unauthorized('Authentication failed', SCHEME));
-        }
-        if (!currentUser) {
-          return reply(
-            Boom.unauthorized('Invalid or expired OpenMRS session', SCHEME)
-          );
-        }
-        return reply.continue({ credentials: currentUser });
-      });
+      var currentUser;
+      try {
+        currentUser = await validateSessionAsync(jsessionId);
+      } catch (err) {
+        console.error('OpenMRS cookie authentication error:', err.message);
+        throw Boom.unauthorized('Authentication failed', SCHEME);
+      }
+      if (!currentUser) {
+        throw Boom.unauthorized('Invalid or expired OpenMRS session', SCHEME);
+      }
+      return h.authenticated({ credentials: currentUser });
     }
   };
 }

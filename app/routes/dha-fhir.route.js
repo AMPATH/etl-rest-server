@@ -427,7 +427,9 @@ exports.routes = (server) => {
         validate: {
           query: Object.assign(
             {
-              report: Joi.string().required().valid(Object.keys(MEASURES))
+              report: Joi.string()
+                .required()
+                .valid(...Object.keys(MEASURES))
             },
             periodQuery
           ),

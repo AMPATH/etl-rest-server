@@ -2,10 +2,14 @@
  * One server, two frontends: the Angular app (HTTP Basic) and OpenMRS 3
  * (JSESSIONID cookie, calling routes without the '/etl' prefix).
  *
- * Builds a hapi server with the real auth strategies and prefix-compat hook,
- * against a fake OpenMRS session endpoint.
+ * Builds a hapi 21 server the way etl-server.js does (real auth strategies,
+ * routes loader, legacy reply adapter and prefix-compat hook), against a fake
+ * OpenMRS session endpoint.
  */
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const VALID_SESSION = 'valid-session-id';
 let mockOpenmrsPort;
@@ -33,8 +37,9 @@ jest.mock('../../authorization/etl-authorizer', () => ({
 }));
 jest.mock('../../request-config', () => ({ setAuthorization: jest.fn() }));
 
-const Hapi = require('hapi');
-const Basic = require('hapi-auth-basic');
+const Hapi = require('@hapi/hapi');
+const Basic = require('@hapi/basic');
+const { adaptRoutes } = require('../../lib/hapi-legacy-handler');
 const authStrategies = require('../../authorization/auth-strategies');
 const etlPrefixCompat = require('../../lib/etl-prefix-compat');
 
@@ -74,45 +79,79 @@ const whoami = (request, reply) =>
 
 let openmrs;
 let server;
+let routesDir;
 
-beforeAll((done) => {
-  openmrs = fakeOpenmrs().listen(0, '127.0.0.1', () => {
-    mockOpenmrsPort = openmrs.address().port;
-    server = new Hapi.Server();
-    server.connection({ port: 0, routes: { cors: true } });
-    server.register(Basic, (err) => {
-      if (err) return done(err);
-      authStrategies.register(server, basicValidate);
-      server.route([
-        { method: 'GET', path: '/etl/patient/{uuid}/vitals', handler: whoami },
-        { method: 'GET', path: '/etl/only-prefixed', handler: whoami },
-        { method: 'GET', path: '/unprefixed', handler: whoami },
-        // A root catch-all matches every path; it must not stop rewrites.
-        {
-          method: 'GET',
-          path: '/{param*}',
-          config: { auth: false },
-          handler: (request, reply) => reply('catch-all')
-        },
-        {
-          method: 'GET',
-          path: '/etl/public',
-          config: { auth: false },
-          handler: (request, reply) => reply('ok')
-        }
-      ]);
-      etlPrefixCompat.register(server);
-      server.initialize(done);
-    });
+// A route module like the ones in app/routes, loaded by lib/hapi-routes-loader.
+const ROUTE_MODULE = `
+const routes = [
+  {
+    method: 'GET',
+    path: '/etl/from-routes-dir',
+    config: {
+      handler: function (request, reply) {
+        reply({ strategy: request.auth.strategy });
+      }
+    }
+  }
+];
+exports.routes = (server) => server.route(routes);
+`;
+
+beforeAll(async () => {
+  await new Promise((resolve) => {
+    openmrs = fakeOpenmrs().listen(0, '127.0.0.1', resolve);
   });
+  mockOpenmrsPort = openmrs.address().port;
+
+  routesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'etl-routes-'));
+  fs.writeFileSync(path.join(routesDir, 'sample.route.js'), ROUTE_MODULE);
+
+  server = Hapi.server({
+    port: 0,
+    routes: { cors: true, response: { emptyStatusCode: 200 } }
+  });
+  // Same order as etl-server.js: auth before any route.
+  await server.register(Basic);
+  authStrategies.register(server, basicValidate);
+  await server.register({
+    plugin: require('../../lib/hapi-routes-loader'),
+    options: { dir: routesDir }
+  });
+  server.route(
+    adaptRoutes([
+      { method: 'GET', path: '/etl/patient/{uuid}/vitals', handler: whoami },
+      { method: 'GET', path: '/etl/only-prefixed', handler: whoami },
+      { method: 'GET', path: '/unprefixed', handler: whoami },
+      // A root catch-all matches every path; it must not stop rewrites.
+      {
+        method: 'GET',
+        path: '/{param*}',
+        config: { auth: false },
+        handler: (request, reply) => reply('catch-all')
+      },
+      {
+        method: 'GET',
+        path: '/etl/public',
+        config: { auth: false },
+        handler: (request, reply) => reply('ok')
+      }
+    ])
+  );
+  etlPrefixCompat.register(server);
+  await server.initialize();
 });
 
-afterAll((done) => {
-  server.stop(() => openmrs.close(done));
+afterAll(async () => {
+  await server.stop();
+  await new Promise((resolve) => openmrs.close(resolve));
+  fs.rmSync(routesDir, { recursive: true, force: true });
 });
 
-const inject = (url, headers = {}) =>
-  server.inject({ method: 'GET', url, headers });
+const inject = async (url, headers = {}) => {
+  const res = await server.inject({ method: 'GET', url, headers });
+  res.body = res.result;
+  return res;
+};
 const basic = (u, p) => 'Basic ' + Buffer.from(u + ':' + p).toString('base64');
 
 describe('dual auth', () => {
@@ -166,6 +205,16 @@ describe('dual auth', () => {
   test('no credentials at all is a 401', async () => {
     const res = await inject('/etl/patient/1/vitals');
     expect(res.statusCode).toBe(401);
+  });
+
+  test('routes loaded from app/routes are protected by the default auth', async () => {
+    const anonymous = await inject('/etl/from-routes-dir');
+    expect(anonymous.statusCode).toBe(401);
+    const res = await inject('/etl/from-routes-dir', {
+      cookie: 'JSESSIONID=' + VALID_SESSION
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.result.strategy).toBe('openmrs-cookie');
   });
 
   test('auth: false routes stay public', async () => {
