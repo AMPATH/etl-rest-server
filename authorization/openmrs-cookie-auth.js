@@ -15,7 +15,6 @@ var https = require('https');
 var Boom = require('@hapi/boom');
 var config = require('../conf/config');
 var authorizer = require('./etl-authorizer');
-var requestConfig = require('../request-config');
 
 var SCHEME = 'Cookie';
 
@@ -69,7 +68,8 @@ function validateSession(jsessionId, callback) {
           return callback(null, null);
         }
 
-        authorizer.setUser(result.user);
+        // The user goes into this request's credentials, never into shared
+        // state: another login can run while locations resolve.
         authorizer.getUserAuthorizedLocations(
           result.user.userProperties,
           function (authorizedLocations) {
@@ -77,12 +77,13 @@ function validateSession(jsessionId, callback) {
               username: result.user.username,
               role: authorizer.isSuperUser()
                 ? authorizer.getAllPrivilegesArray()
-                : authorizer.getCurrentUserPreviliges(),
+                : authorizer.getUserPrivileges(result.user),
               authorizedLocations: authorizedLocations,
               sessionLocation: result.sessionLocation || null,
+              openmrsUser: result.user,
+              // request-config.js uses this for the request's OpenMRS calls.
               session: sessionCookie
             };
-            requestConfig.setAuthorization(sessionCookie);
             callback(null, currentUser);
           }
         );
@@ -127,5 +128,6 @@ function scheme(server, options) {
 
 module.exports = {
   scheme: scheme,
-  getJsessionId: getJsessionId
+  getJsessionId: getJsessionId,
+  validateSessionAsync: validateSessionAsync
 };
