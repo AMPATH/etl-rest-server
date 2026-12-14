@@ -10,13 +10,18 @@ const routes = [
         if (request.query.locationUuid && request.query.serviceUuid) {
           const locationUuid = request.query.locationUuid;
           const serviceUuid = request.query.serviceUuid;
-          const res = await queueService.getQueueEntriesByLocationAndService(
-            locationUuid,
-            serviceUuid
-          );
-          reply({
-            data: res
-          });
+          try {
+            const res = await queueService.getQueueEntriesByLocationAndService(
+              locationUuid,
+              serviceUuid
+            );
+            reply({
+              data: res
+            });
+          } catch (error) {
+            console.error({ error });
+            reply(Boom.badData());
+          }
         } else {
           reply(Boom.badData());
         }
