@@ -793,6 +793,11 @@ import * as lab_706_base from './json-reports/lab-706-base.json';
 import * as lab_706_aggregate from './json-reports/lab-706-aggregate.json';
 import * as lab_706_patient_list from './json-reports/lab-706-patient-list.json';
 
+// Service queue daily report (from the cookie-auth branch)
+import * as service_queue_daily_aggregate from './json-reports/service-queue-daily-aggregate.json';
+import * as service_queue_daily_base from './json-reports/service-queue-daily-base.json';
+import * as service_queue_patient_list_template from './json-reports/service-queue-patient-list-template.json';
+
 // MOH 505 report
 import * as moh_505_report from './json-reports/moh-505/moh-505-report.json';
 import * as moh_505_base from './json-reports/moh-505/moh-505-report-base.json';
@@ -3777,6 +3782,19 @@ export class BaseMysqlReport {
         case 'claim_summary_patient_list_template':
           resolve({
             main: this.cloneJsonSchema(claims_summary_patient_list_template)
+          });
+          break;
+        case 'serviceQueueDailyAggregate':
+          resolve({
+            main: this.cloneJsonSchema(service_queue_daily_aggregate),
+            serviceQueueDailyBase: this.cloneJsonSchema(
+              service_queue_daily_base
+            )
+          });
+          break;
+        case 'service-queue-patient-list-template':
+          resolve({
+            main: this.cloneJsonSchema(service_queue_patient_list_template)
           });
           break;
         case 'lab706Aggregate':

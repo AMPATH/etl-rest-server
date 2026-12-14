@@ -95,6 +95,7 @@ import {
   verifyOtp as verifyLoginOtp
 } from './service/login-otp/otp-handlers.js';
 import OtpStore from './service/otp-store/otp-store.service.js';
+import { LogoService } from './service/logo/logo-service.js';
 import SupersetService from './service/superset/superset.service.js';
 import {
   loadAndMaplocationUuidToId,
@@ -102,6 +103,7 @@ import {
 } from './location/location.service.js';
 import SmsService from './service/login-otp/sms.service.js';
 import { DashboardSummaryService } from './service/dashboard-summary/dashboard-summary.service.js';
+import { ServiceQueueDailyReportService } from './service/queues/queue-entry/service-queue-report.service.js';
 import { FacilityProvidersService } from './service/facility-providers/facility-providers.service.js';
 
 module.exports = (function () {
@@ -114,7 +116,7 @@ module.exports = (function () {
           hapiAuthorization: false
         },
         handler: function (request, reply) {
-          console.log('default rote', request.path);
+          console.log('default route', request.path);
 
           reply('Welcome to Ampath ETL service.');
           //return reply(Boom.forbidden('Not this end point bruh'));
@@ -6756,6 +6758,35 @@ module.exports = (function () {
     },
     {
       method: 'GET',
+      path: '/etl/county-logo',
+      config: {
+        handler: async function (request, h) {
+          let logo = null;
+          let defaultSessionLocationUuid =
+            '18c343eb-b353-462a-9139-b16606e6b6c2'; // location test
+          let sessionLocationUuid = null;
+          const sessionLocation =
+            request.auth.credentials.sessionLocation || null;
+          if (sessionLocation) {
+            if (sessionLocation.uuid) {
+              sessionLocationUuid = sessionLocation.uuid;
+            }
+          }
+          const logoService = new LogoService();
+          logo = await logoService.getLocationLogo(
+            sessionLocationUuid
+              ? sessionLocationUuid
+              : defaultSessionLocationUuid
+          );
+          return h.redirect(logo);
+        },
+        plugins: {},
+        description: 'Get a users location logo',
+        notes: 'Returns the current users location logo'
+      }
+    },
+    {
+      method: 'GET',
       path: '/etl/superset-token',
       config: {
         handler: async function (request, reply) {
@@ -6820,6 +6851,88 @@ module.exports = (function () {
         plugins: {},
         description: 'Get Dashboard summary for a location',
         notes: 'Returns a dashboard summary for a location'
+      }
+    },
+    {
+      method: 'GET',
+      path: '/etl/service-queue-daily-report',
+      config: {
+        plugins: {},
+        handler: function (request, reply) {
+          if (request.query['locationUuid'] && request.query['serviceUuid']) {
+            let requestParams = Object.assign(
+              {},
+              request.query,
+              request.params
+            );
+            let reportParams = etlHelpers.getReportParams(
+              'service-queue-daily-report',
+              [],
+              requestParams
+            );
+            let serviceQueueDailyService = new ServiceQueueDailyReportService(
+              'service-queue-daily-report',
+              reportParams.requestParams
+            );
+            serviceQueueDailyService
+              .getAggregateReport(reportParams)
+              .then((result) => {
+                reply(result);
+              })
+              .catch((error) => {
+                console.error('Error: ', error);
+                reply(error);
+              });
+          } else {
+            reply(Boom.badData('Misssing location or service params'));
+          }
+        },
+        description: 'Service Queue Daily report',
+        notes: 'Service Queue Daily report',
+        tags: ['api']
+      }
+    },
+    {
+      method: 'GET',
+      path: '/etl/service-queue-daily-report/patient-list',
+      config: {
+        plugins: {},
+        handler: function (request, reply) {
+          if (request.query['locationUuid'] && request.query['serviceUuid']) {
+            let requestParams = Object.assign(
+              {},
+              request.query,
+              request.params
+            );
+            let reportParams = etlHelpers.getReportParams(
+              'service-queue-daily-report',
+              [],
+              requestParams
+            );
+
+            let serviceQueueDailyService = new ServiceQueueDailyReportService(
+              'service-queue-daily-report',
+              reportParams.requestParams
+            );
+
+            delete reportParams.requestParams['gender'];
+            delete reportParams.requestParams['genders'];
+            serviceQueueDailyService
+              .getPatientListReport(reportParams.requestParams)
+              .then((result) => {
+                reply(result);
+              })
+              .catch((error) => {
+                console.error('Error: ', error);
+                reply(error);
+              });
+          } else {
+            reply(Boom.badData('Misssing location or service params'));
+          }
+        },
+        description: 'Service Queue Daily report Patient List',
+        notes: 'Service Queue Daily report Patient List',
+        tags: ['api']
       }
     },
     {
