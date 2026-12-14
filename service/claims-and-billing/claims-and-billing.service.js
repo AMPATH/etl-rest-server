@@ -680,25 +680,18 @@ FROM
     amrs.person_name pn ON (pn.person_id = p.person_id
         AND pn.voided = 0)
         LEFT JOIN
-    amrs.patient_identifier cr ON (cr.patient_id = p.person_id
+    amrs.patient_identifier cr ON (cr.patient_id = v.patient_id
         AND cr.identifier_type = 55
         AND cr.voided = 0)
         LEFT JOIN
-    amrs.patient_identifier id ON (id.patient_id = p.person_id
+    amrs.patient_identifier id ON (id.patient_id = v.patient_id
         AND id.identifier_type = 5
         AND id.voided = 0)
 WHERE
-      DATE(v.date_started) = DATE('${billingDate}')
+      DATE(v.date_started) = '${billingDate}'
                   AND l.uuid = '${locationUuid}'
-        AND v.voided = 0
-      -- EXCLUDE VISITS THAT ALREADY HAVE A BILL
-                  AND NOT EXISTS (
-                  SELECT 1
-                  FROM amrs.cashier_bill cb
-                  WHERE cb.patient_id = v.patient_id
-                    AND DATE(cb.date_created) = DATE(v.date_started)
-                    AND cb.voided = 0
-			)
+        AND v.voided = 0 AND v.date_stopped IS NULL
+        AND NOT EXISTS ( SELECT 1 FROM amrs.cashier_bill cb WHERE cb.patient_id = v.patient_id AND DATE(cb.date_created) = DATE(v.date_started) AND cb.voided = 0 )
 GROUP BY v.patient_id
 ORDER BY v.date_started ASC`;
     const queryParts = {

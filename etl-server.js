@@ -47,6 +47,8 @@ try {
   var os = require('os');
   var locationAuthorizer = require('./authorization/location-authorizer.plugin');
   var cache = require('./session-cache');
+  var authStrategies = require('./authorization/auth-strategies');
+  var etlPrefixCompat = require('./lib/etl-prefix-compat');
   var numCPUs = os.cpus().length;
   var authencticated = false;
   var server = new Hapi.Server({
@@ -183,20 +185,23 @@ try {
     sortEndpoints: 'path'
   };
 
-  // Register basic auth and its 'simple' strategy BEFORE the route plugins.
-  // hapi-routes loads app/routes while it registers, and a route that names the
-  // strategy explicitly (dha-fhir MeasureReport: auth.strategy 'simple') throws
-  // "Unknown authentication strategy" if it does not exist yet. hapi swallows
-  // that error, so the server silently never starts. Routes without explicit
-  // auth resolve the default strategy at request time, so they are unaffected.
+  // Register the auth strategies BEFORE the route plugins: hapi-routes loads
+  // app/routes while it registers, and a route that names a strategy that does
+  // not exist yet throws "Unknown authentication strategy" (which hapi
+  // swallows, so the server silently never starts).
+  //
+  // Two strategies serve the two frontends from one deployment:
+  //  - 'simple'         HTTP Basic, sent by the Angular app;
+  //  - 'openmrs-cookie' the OpenMRS JSESSIONID cookie, sent by OpenMRS 3.
+  // Routes do not name a strategy; they use the server default, which tries
+  // 'simple' first and falls through to 'openmrs-cookie' when the request has
+  // no Authorization header.
   server.register({ register: Basic, options: {} }, function (basicErr) {
     if (basicErr) {
       console.error(basicErr);
       throw basicErr;
     }
-    server.auth.strategy('simple', 'basic', 'required', {
-      validateFunc: validate
-    });
+    authStrategies.register(server, validate);
 
     server.register(
       [
@@ -276,6 +281,9 @@ try {
             );
           }
         });
+
+        // OpenMRS 3 calls routes without the '/etl' prefix; see the module.
+        etlPrefixCompat.register(server);
 
         server.ext('onPreResponse', corsHeaders);
 

@@ -95,6 +95,7 @@ import {
   verifyOtp as verifyLoginOtp
 } from './service/login-otp/otp-handlers.js';
 import OtpStore from './service/otp-store/otp-store.service.js';
+import { LogoService } from './service/logo/logo-service.js';
 import SupersetService from './service/superset/superset.service.js';
 import {
   loadAndMaplocationUuidToId,
@@ -102,6 +103,7 @@ import {
 } from './location/location.service.js';
 import SmsService from './service/login-otp/sms.service.js';
 import { DashboardSummaryService } from './service/dashboard-summary/dashboard-summary.service.js';
+import { ServiceQueueDailyReportService } from './service/queues/queue-entry/service-queue-report.service.js';
 import { FacilityProvidersService } from './service/facility-providers/facility-providers.service.js';
 
 module.exports = (function () {
@@ -114,7 +116,7 @@ module.exports = (function () {
           hapiAuthorization: false
         },
         handler: function (request, reply) {
-          console.log('default rote', request.path);
+          console.log('default route', request.path);
 
           reply('Welcome to Ampath ETL service.');
           //return reply(Boom.forbidden('Not this end point bruh'));
@@ -736,7 +738,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/defaulter-list',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             request.query.reportName = 'defaulter-list';
@@ -797,7 +798,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patientUuids}/cdm-summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -837,7 +837,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patientUuids}/medication-change',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -877,7 +876,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patientUuid}/hiv-clinical-reminder/{referenceDate}',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1010,7 +1008,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/forms/error',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           dao.logError(request, reply);
         }
@@ -1050,7 +1047,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1065,7 +1061,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/program-visit-configs',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           // var requestParams = Object.assign({}, request.query, request.params);
@@ -1091,7 +1086,6 @@ module.exports = (function () {
       path:
         '/etl/patient/{patientUuid}/program/{programUuid}/enrollment/{enrollmentUuid}',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1156,7 +1150,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/clinical-notes',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1186,7 +1179,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/hiv-patient-clinical-summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -1201,7 +1193,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{id}/hiv-patient-clinical-summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -1216,7 +1207,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/vitals',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1245,7 +1235,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/data',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1274,7 +1263,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/hiv-summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1313,7 +1301,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/oncology/summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1344,7 +1331,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{uuid}/patient-summary',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1377,7 +1363,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/clinic-encounter-data',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -1400,7 +1385,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-program-config',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           var requestParams = Object.assign({}, request.query);
@@ -1437,7 +1421,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/monthly-appointment-visits',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -1476,7 +1459,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/hiv-summary-indicators',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -1514,7 +1496,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-hiv-comparative-overview',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -1575,7 +1556,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-hiv-comparative-overview/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1648,7 +1628,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-referrals',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -1721,7 +1700,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/referral-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -1790,7 +1768,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-referral-details/{locationUuid}/{enrollmentUuid}',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientReferralDao
@@ -1815,7 +1792,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/patient-referral',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientReferralDao
@@ -1843,7 +1819,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/patient-referral/{patientReferralId}',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           // console.log('xxxxxxxxxxxx', request)
@@ -1875,7 +1850,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-patient-care-status-overview',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -1931,7 +1905,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-patient-care-status-overview/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -1993,7 +1966,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-art-overview',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -2048,7 +2020,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinical-art-overview/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -2109,7 +2080,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/appointment-schedule',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2148,7 +2118,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-flow-data',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2183,7 +2152,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinic-flow-provider-statistics/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2220,7 +2188,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/clinic-lab-orders-data',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2255,7 +2222,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patient_uuid}/monthly-care-status',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -2289,7 +2255,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patient_uuid}/daily-care-status',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -2331,7 +2296,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/daily-visits',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2370,7 +2334,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/has-not-returned',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2409,7 +2372,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/monthly-appointment-schedule',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2447,7 +2409,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/monthly-visits',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -2486,7 +2447,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{uuid}/defaulter-list',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           dao.getClinicDefaulterList(request, reply);
         },
@@ -2545,7 +2505,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/custom_data/{userParams*3}',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           dao.getCustomData(request, reply);
         }
@@ -2561,7 +2520,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/creation/statistics',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewDataEntryStats, privileges.canViewPatient]
@@ -2601,7 +2559,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{location}/patient/creation/statistics',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewDataEntryStats, privileges.canViewPatient]
@@ -2637,7 +2594,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/get-report-by-report-name',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -2771,7 +2727,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/MOH-731-report',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -2883,7 +2838,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/MOH-731-2023-report',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -2982,7 +2936,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/MOH-731-2023-report/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -3080,7 +3033,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/MOH-731-report/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -3183,7 +3135,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-status-change-tracking',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -3264,7 +3215,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-status-change-tracking/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -3328,7 +3278,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/user-cohorts',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           request.query.reportName = 'cohort-report';
@@ -3363,7 +3312,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/cohort-user/{cohortUserId}',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientList
@@ -3389,7 +3337,6 @@ module.exports = (function () {
       method: 'DELETE',
       path: '/etl/cohort-user/{cohortUserId}',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientList
@@ -3411,7 +3358,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/cohort-user/{cohortUserId}',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientList
@@ -3439,7 +3385,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/cohort-user',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientList
@@ -3468,7 +3413,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/cohort/{cohortUuid}/cohort-users',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           patientList
@@ -3550,7 +3494,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-summary-indicators',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -3643,7 +3586,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-summary-indicators/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -3728,7 +3670,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-summary-monthly-indicators',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -3820,7 +3761,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-summary-monthly-indicators/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -3891,7 +3831,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/location/{locationUuids}/patient-by-indicator',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -3938,7 +3877,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-by-indicator',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -3981,7 +3919,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/data-entry-statistics/{sub}',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataEntryStats
@@ -4084,7 +4021,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/indicators-schema',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -4117,7 +4053,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/indicators-schema-with-sections',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -4132,7 +4067,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-summary-data',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -4147,7 +4081,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/compare-patient-lists',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           var r = request;
           var handler;
@@ -4193,7 +4126,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-list-by-indicator',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [privileges.canViewPatient, privileges.canViewDataAnalytics]
@@ -4245,7 +4177,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-lab-orders',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (config.eidSyncOn === true) {
             const labSyncService = new LabSyncService();
@@ -4267,7 +4198,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/sync-patient-labs',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (config.eidSyncOn === true) {
             const labSyncService = new LabSyncService();
@@ -4288,7 +4218,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/eid/order/{lab}',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -4341,7 +4270,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/session/invalidate',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           dao.invalidateUserSession(request, reply);
         }
@@ -4414,7 +4342,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/eid/load-order-justifications',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           dao.loadOrderJustifications(request, reply);
         },
@@ -4427,7 +4354,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/fileupload',
       config: {
-        auth: 'simple',
         payload: {
           maxBytes: 5000000
         },
@@ -4483,7 +4409,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/files/{param*}',
       config: {
-        auth: 'simple',
         handler: {
           directory: {
             path: config.etl.uploadsDirectory,
@@ -4497,7 +4422,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/eid/patients-with-results',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: false
         },
@@ -4524,7 +4448,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/motdNotifications',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: false
         },
@@ -4550,7 +4473,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patients-requiring-viral-load-order',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -4616,7 +4538,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-care-cascade-analysis',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewDataAnalytics
@@ -4677,7 +4598,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-care-cascade-analysis/patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -4742,7 +4662,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/indicator-disaggregation-filter-options',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           reply(
             require('./service/indicator-processor/indicator-filter-options.json')
@@ -4760,7 +4679,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient/{patientUuid}/medical-history-report',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -4806,7 +4724,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/departments-programs-config',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           reply(departmentProgramsService.getAllDepartmentsConfig());
@@ -4826,7 +4743,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/department-programs',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           let department = request.query.department;
@@ -4907,7 +4823,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/lab-orders-by-patient',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             roles: [
@@ -5018,7 +4933,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/radiology-diagnostic-report',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           var requestParams = request.query;
@@ -5047,7 +4961,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/radiology-images',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           var requestParams = request.query;
@@ -5074,7 +4987,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/radiology-all-patient-images',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           var requestParams = request.query;
@@ -5097,7 +5009,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/radiology-comments',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           var payload = request.payload;
@@ -5119,7 +5030,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/oncology-reports',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           oncologyReportsService
@@ -5146,7 +5056,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/oncology-report',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.reportUuid) {
@@ -5179,7 +5088,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/breast-cancer-screening-numbers',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5237,7 +5145,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/breast-cancer-screening-numbers-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5278,7 +5185,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/combined-breast-cervical-cancer-screening-numbers',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5339,7 +5245,6 @@ module.exports = (function () {
       path:
         '/etl/combined-breast-cervical-cancer-screening-numbers-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5381,7 +5286,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/cervical-cancer-screening-numbers',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5440,7 +5344,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/cervical-cancer-screening-numbers-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5482,7 +5385,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/lung-cancer-screening-numbers',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5540,7 +5442,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/lung-cancer-screening-numbers-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5581,7 +5482,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/lung-cancer-treatment-numbers',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5640,7 +5540,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/lung-cancer-treatment-numbers-patient-list',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5681,7 +5580,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/kibana-dashboards',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5774,7 +5672,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-referrals-peer-navigator',
       config: {
-        auth: 'simple',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -5928,7 +5825,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/retention-summary-report',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -5982,7 +5878,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/retention-summary-report/patient-list',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           request.query.reportName = 'retention-summary-report';
@@ -6026,7 +5921,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/retention-summary-report/indicator-definitions',
       config: {
-        auth: 'simple',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewClinicDashBoard
@@ -6098,7 +5992,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hei-monthly-summary/patient-list',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           request.query.reportName = 'hei-summary-patient-list';
@@ -6136,7 +6029,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-gain-loses-numbers',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.locationUuid) {
@@ -6177,7 +6069,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-gain-loses-patient-list',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.locationUuid) {
@@ -6223,7 +6114,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/patient-cervical-cancer-screening-summary',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           const patientUuid = request.query.uuid;
@@ -6288,7 +6178,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/moh-412-report/patient-list',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.locationUuids) {
@@ -6338,7 +6227,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/covid-vaccination-status',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.patientUuid) {
@@ -6363,7 +6251,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/covid-19-monthly-vaccination-report',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.locationUuids) {
@@ -6403,7 +6290,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/covid-19-monthly-vaccination-report/patient-list',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.locationUuids) {
@@ -6444,7 +6330,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/ml-weekly-predictions',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             request.query.reportName = 'defaulter-list';
@@ -6498,7 +6383,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/predicted-score',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           if (request.query.patientUuid) {
@@ -6523,7 +6407,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/hiv-latest-summaries',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           dao.getPatientsLatestHivSummmary(request).then((summary) => {
@@ -6539,7 +6422,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/group-meeting-attendance',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           const cohortUuid = String(request.query.cohortUuid || '');
@@ -6564,7 +6446,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/viral-load-suppression-rate',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: function (request, reply) {
           const { uuid } = request.query;
@@ -6587,7 +6468,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/amrs_id',
       config: {
-        auth: 'simple',
         plugins: {},
         handler: async function (request, reply) {
           const axios = require('axios');
@@ -6616,7 +6496,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/ml-summary',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             preRequest.resolveLocationIdsToLocationUuids(request, function () {
@@ -6669,7 +6548,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/ml-summary-patient-list',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             preRequest.resolveLocationIdsToLocationUuids(request, function () {
@@ -6722,7 +6600,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/moh-731',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             preRequest.resolveLocationIdsToLocationUuids(request, function () {
@@ -6775,7 +6652,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/moh-731-patient-list',
       config: {
-        auth: 'simple',
         handler: function (request, reply) {
           if (request.query.locationUuids) {
             preRequest.resolveLocationIdsToLocationUuids(request, function () {
@@ -6840,7 +6716,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/otp',
       config: {
-        auth: 'simple',
         handler: async (request, reply) => {
           const result = await requestLoginOtp(request, {
             otpStore: new OtpStore(),
@@ -6867,7 +6742,6 @@ module.exports = (function () {
       method: 'POST',
       path: '/etl/verify-otp',
       config: {
-        auth: 'simple',
         handler: async function (request, reply) {
           const result = await verifyLoginOtp(request, {
             otpStore: new OtpStore()
@@ -6884,9 +6758,37 @@ module.exports = (function () {
     },
     {
       method: 'GET',
+      path: '/etl/county-logo',
+      config: {
+        handler: async function (request, h) {
+          let logo = null;
+          let defaultSessionLocationUuid =
+            '18c343eb-b353-462a-9139-b16606e6b6c2'; // location test
+          let sessionLocationUuid = null;
+          const sessionLocation =
+            request.auth.credentials.sessionLocation || null;
+          if (sessionLocation) {
+            if (sessionLocation.uuid) {
+              sessionLocationUuid = sessionLocation.uuid;
+            }
+          }
+          const logoService = new LogoService();
+          logo = await logoService.getLocationLogo(
+            sessionLocationUuid
+              ? sessionLocationUuid
+              : defaultSessionLocationUuid
+          );
+          return h.redirect(logo);
+        },
+        plugins: {},
+        description: 'Get a users location logo',
+        notes: 'Returns the current users location logo'
+      }
+    },
+    {
+      method: 'GET',
       path: '/etl/superset-token',
       config: {
-        auth: 'simple',
         handler: async function (request, reply) {
           const locationUuid = request.query.locationUuid;
           const dashboardId = request.query.dashboardId;
@@ -6920,7 +6822,6 @@ module.exports = (function () {
       method: 'GET',
       path: '/etl/dashboard-summary',
       config: {
-        auth: 'simple',
         handler: async function (request, reply) {
           const locationUuid = request.query.locationUuid;
           const dashboardSummaryService = new DashboardSummaryService();
@@ -6954,9 +6855,90 @@ module.exports = (function () {
     },
     {
       method: 'GET',
+      path: '/etl/service-queue-daily-report',
+      config: {
+        plugins: {},
+        handler: function (request, reply) {
+          if (request.query['locationUuid'] && request.query['serviceUuid']) {
+            let requestParams = Object.assign(
+              {},
+              request.query,
+              request.params
+            );
+            let reportParams = etlHelpers.getReportParams(
+              'service-queue-daily-report',
+              [],
+              requestParams
+            );
+            let serviceQueueDailyService = new ServiceQueueDailyReportService(
+              'service-queue-daily-report',
+              reportParams.requestParams
+            );
+            serviceQueueDailyService
+              .getAggregateReport(reportParams)
+              .then((result) => {
+                reply(result);
+              })
+              .catch((error) => {
+                console.error('Error: ', error);
+                reply(error);
+              });
+          } else {
+            reply(Boom.badData('Misssing location or service params'));
+          }
+        },
+        description: 'Service Queue Daily report',
+        notes: 'Service Queue Daily report',
+        tags: ['api']
+      }
+    },
+    {
+      method: 'GET',
+      path: '/etl/service-queue-daily-report/patient-list',
+      config: {
+        plugins: {},
+        handler: function (request, reply) {
+          if (request.query['locationUuid'] && request.query['serviceUuid']) {
+            let requestParams = Object.assign(
+              {},
+              request.query,
+              request.params
+            );
+            let reportParams = etlHelpers.getReportParams(
+              'service-queue-daily-report',
+              [],
+              requestParams
+            );
+
+            let serviceQueueDailyService = new ServiceQueueDailyReportService(
+              'service-queue-daily-report',
+              reportParams.requestParams
+            );
+
+            delete reportParams.requestParams['gender'];
+            delete reportParams.requestParams['genders'];
+            serviceQueueDailyService
+              .getPatientListReport(reportParams.requestParams)
+              .then((result) => {
+                reply(result);
+              })
+              .catch((error) => {
+                console.error('Error: ', error);
+                reply(error);
+              });
+          } else {
+            reply(Boom.badData('Misssing location or service params'));
+          }
+        },
+        description: 'Service Queue Daily report Patient List',
+        notes: 'Service Queue Daily report Patient List',
+        tags: ['api']
+      }
+    },
+    {
+      method: 'GET',
       path: '/etl/facility-providers',
       config: {
-        auth: 'simple',
         handler: async function (request, reply) {
           const facilityProvidersService = new FacilityProvidersService();
           if (request.query.locationUuid) {
