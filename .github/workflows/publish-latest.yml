@@ -1,26 +1,14 @@
-# Build and publish ampathke/etl-services:beta and :latest from master.
-# Nothing is deployed: the levant/nomad deploy calls were removed.
-name: Publish beta
+# Build and publish ampathke/etl-services:latest on every push to master.
+# Nothing is deployed: deploy the published image by hand.
+name: Publish latest
 on:
   push:
     branches: [master]
 jobs:
-  approve:
-    runs-on: ubuntu-latest
-
-    steps:
-    -
-      name: Approve
-      run: echo For security reasons, all pull requests need to be approved first before running any automated CI.
-
   build_and_publish:
-    name: Build and Publish Beta
+    name: Build and Publish Latest
 
     runs-on: ubuntu-latest
-
-    needs: [approve]
-    environment:
-      name: Deploy Test Build
 
     steps:
       -
@@ -29,11 +17,6 @@ jobs:
       -
         name: Set up QEMU
         uses: docker/setup-qemu-action@v1
-      -
-        name: Extract branch name
-        shell: bash
-        run: echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
-        id: extract_branch
       -
         name: Login to DockerHub
         uses: docker/login-action@v1
@@ -61,10 +44,7 @@ jobs:
           file: docker/etl-rest-server/Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
           push: true
-          # Every merge to master is published as both beta and latest.
-          tags: |
-            ampathke/etl-services:beta
-            ampathke/etl-services:latest
+          tags: ampathke/etl-services:latest
       -
         name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
