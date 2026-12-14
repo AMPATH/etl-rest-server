@@ -29,13 +29,11 @@ jest.mock(
   { virtual: true }
 );
 jest.mock('../../authorization/etl-authorizer', () => ({
-  setUser: jest.fn(),
   getUserAuthorizedLocations: (props, cb) => cb([{ uuid: '*', name: 'All' }]),
   isSuperUser: () => false,
   getAllPrivilegesArray: () => [],
-  getCurrentUserPreviliges: () => ['View Patients']
+  getUserPrivileges: () => ['View Patients']
 }));
-jest.mock('../../request-config', () => ({ setAuthorization: jest.fn() }));
 
 const Hapi = require('@hapi/hapi');
 const Basic = require('@hapi/basic');

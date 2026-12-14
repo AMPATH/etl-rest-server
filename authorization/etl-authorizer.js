@@ -1,9 +1,18 @@
 'use strict';
 
+/**
+ * Who the current user is and what they may do.
+ *
+ * The user belongs to the request being handled: lib/request-context.js puts
+ * the OpenMRS user from request.auth.credentials.openmrsUser in the request's
+ * context, and getUser() and the privilege checks read it from there. Before,
+ * one module variable held whoever logged in last, so concurrent requests
+ * could act as another user. Outside a request, setUser sets a process-wide
+ * fallback.
+ */
 var authorizer = {};
-var currentUser = null;
-var currentUserPrivileges = [];
-var currentUserRoles = [];
+var requestContext = require('../lib/request-context');
+var fallbackState = userState(null);
 var analytics = require('../dao/analytics/etl-analytics-dao');
 var _ = require('underscore');
 
@@ -63,25 +72,59 @@ var reportPrivileges = {
 
 const SUPERUSER_ROLES = ['System Developer'];
 
-authorizer.setUser = function (openmrsUser) {
-  currentUser = openmrsUser;
-  if (openmrsUser === undefined) return;
+function displays(items) {
+  return (items || []).map(function (item) {
+    return item.display;
+  });
+}
 
-  _setCurrentUserPrivileges();
-  _setCurrentUserRoles();
+function userState(openmrsUser) {
+  return {
+    user: openmrsUser,
+    privileges: openmrsUser ? displays(openmrsUser.privileges) : [],
+    roles: openmrsUser ? displays(openmrsUser.roles) : []
+  };
+}
+
+// The current request's user state, built on first use; the fallback outside
+// a request.
+function currentState() {
+  var store = requestContext.getStore();
+  if (!store) {
+    return fallbackState;
+  }
+  if (!store.authorizer) {
+    store.authorizer = userState(store.user || null);
+  }
+  return store.authorizer;
+}
+
+authorizer.setUser = function (openmrsUser) {
+  var store = requestContext.getStore();
+  if (store) {
+    store.user = openmrsUser;
+    store.authorizer = userState(openmrsUser);
+  } else {
+    fallbackState = userState(openmrsUser);
+  }
 };
 
 authorizer.getUser = function () {
-  return currentUser;
+  return currentState().user;
 };
 
 authorizer.getCurrentUserPreviliges = function () {
-  //console.log('All privileges', currentUserPrivileges);
-  return currentUserPrivileges;
+  return currentState().privileges;
 };
 
 authorizer.getCurrentUserRoles = function () {
-  return currentUserRoles;
+  return currentState().roles;
+};
+
+// The privilege names of an OpenMRS user, without making them the current
+// user. Login uses this to build the credentials' role.
+authorizer.getUserPrivileges = function (openmrsUser) {
+  return userState(openmrsUser).privileges;
 };
 
 authorizer.getAllPrivileges = function () {
@@ -102,6 +145,7 @@ authorizer.hasPrivilege = function (privilege) {
   if (authorizer.isSuperUser()) {
     return true;
   }
+  var currentUserPrivileges = currentState().privileges;
   console.log(
     'Current user privileges: ',
     JSON.stringify(currentUserPrivileges)
@@ -256,21 +300,6 @@ function resolveLocationName(userProperties, type, callback) {
   } else {
     //for users whose privileges are not set
     callback(authorized);
-  }
-}
-
-function _setCurrentUserPrivileges() {
-  currentUserPrivileges = [];
-  for (var i = 0; i < currentUser.privileges.length; i++) {
-    // console.log('Adding privilege: ', currentUser.privileges[i].display);
-    currentUserPrivileges.push(currentUser.privileges[i].display);
-  }
-}
-
-function _setCurrentUserRoles() {
-  currentUserRoles = [];
-  for (var i = 0; i < currentUser.roles.length; i++) {
-    currentUserRoles.push(currentUser.roles[i].display);
   }
 }
 

@@ -1,7 +1,9 @@
 try {
+  // Load first: sets up per-request context before other modules create
+  // promises or database pools (see lib/request-context.js).
+  require('./lib/request-context');
   var Hapi = require('@hapi/hapi');
   var mysql = require('mysql');
-  var requestConfig = require('./request-config');
   var Basic = require('@hapi/basic');
   // var etlBroadcast =require('./etl-broadcast');
   var https = require('http');
@@ -28,7 +30,6 @@ try {
     return "'" + escaped + "'";
   });
 
-  var requestConfig = require('./request-config');
   var corsHeaders = require('./lib/hapi-cors-headers');
   var _ = require('underscore');
   var moment = require('moment');
@@ -127,7 +128,8 @@ try {
               }
             }
             if (result.authenticated === true) {
-              authorizer.setUser(result.user);
+              // The user goes into this request's credentials, never into
+              // shared state: another login can run while locations resolve.
               authorizer.getUserAuthorizedLocations(
                 result.user.userProperties,
                 function (authorizedLocations) {
@@ -135,8 +137,9 @@ try {
                     username: username,
                     role: authorizer.isSuperUser()
                       ? authorizer.getAllPrivilegesArray()
-                      : authorizer.getCurrentUserPreviliges(),
-                    authorizedLocations: authorizedLocations
+                      : authorizer.getUserPrivileges(result.user),
+                    authorizedLocations: authorizedLocations,
+                    openmrsUser: result.user
                   };
                   var sessionCookie =
                     res.headers['set-cookie'] &&
@@ -148,8 +151,9 @@ try {
                     currentUser: currentUser,
                     session: sessionCookie
                   });
+                  // request-config.js reads the session from the request's
+                  // credentials, so it is never shared between users.
                   currentUser.session = sessionCookie;
-                  requestConfig.setAuthorization(sessionCookie);
                   callback(null, result.authenticated, currentUser);
                 }
               );
