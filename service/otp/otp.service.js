@@ -1,51 +1,54 @@
 const crypto = require('crypto');
-const config = require('../../conf/config.json');
 
 class OtpService {
-  constructor() {
-    const otpConfig = config.otpKey;
-
-    if (!otpConfig) {
-      this.invalidConfig = true;
-      this.configError =
-        'Incomplete or missing OTP configuration in config.json';
-      return;
-    }
-    this.localKey = otpConfig;
-    this.invalidConfig = false;
-  }
-
+  /**
+   * Generates a numeric OTP using a cryptographically secure RNG.
+   */
   generateOtp(length) {
     let otp = '';
-    const characters = '0123456789';
     for (let i = 0; i < length; i++) {
-      otp += characters.charAt(Math.floor(Math.random() * characters.length));
+      otp += crypto.randomInt(0, 10).toString();
     }
     return otp;
   }
 
-  getOtpExpiry(seconds) {
-    const now = new Date();
-    now.setMinutes(now.getSeconds() + seconds * 1000);
-    return now;
+  hashOtp(otp) {
+    return crypto.createHash('sha256').update(String(otp)).digest('hex');
   }
 
-  isSecretValid(providedSecret) {
-    if (typeof providedSecret !== 'string') return false;
+  /**
+   * Constant-time comparison of a submitted OTP against a stored hash.
+   */
+  matchesHash(otp, storedHash) {
+    if (typeof storedHash !== 'string' || otp === undefined || otp === null) {
+      return false;
+    }
+    const provided = Buffer.from(this.hashOtp(otp), 'hex');
+    const expected = Buffer.from(storedHash, 'hex');
+    if (provided.length !== expected.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(provided, expected);
+  }
 
-    const encoder = new TextEncoder();
+  maskEmail(email) {
+    if (!email || typeof email !== 'string' || !email.includes('@')) {
+      return null;
+    }
+    const [local, domain] = email.split('@');
+    const visible = local.slice(0, 1);
+    return `${visible}***@${domain}`;
+  }
 
-    const hashProvided = crypto
-      .createHash('sha256')
-      .update(encoder.encode(providedSecret))
-      .digest();
-
-    const hashActual = crypto
-      .createHash('sha256')
-      .update(encoder.encode(this.localKey))
-      .digest();
-
-    return crypto.timingSafeEqual(hashProvided, hashActual);
+  maskPhone(phone) {
+    if (!phone) {
+      return null;
+    }
+    const digits = String(phone).replace(/\D/g, '');
+    if (digits.length < 4) {
+      return '***';
+    }
+    return `***${digits.slice(-3)}`;
   }
 }
 
