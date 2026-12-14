@@ -3,7 +3,7 @@ import { ServiceEntry } from '../../service/queues/queue-entry/queue-entry.servi
 const routes = [
   {
     method: 'GET',
-    path: '/etl/queue-entry',
+    path: '/queue-entry',
     config: {
       handler: async function (request, reply) {
         const queueService = new ServiceEntry();
@@ -29,7 +29,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/queue-entry/registration',
+    path: '/queue-entry/registration',
     config: {
       handler: async function (request, reply) {
         const queueService = new ServiceEntry();

@@ -298,7 +298,7 @@ exports.routes = (server) => {
   const routes = [
     {
       method: 'GET',
-      path: '/etl/fhir/Measure',
+      path: '/fhir/Measure',
       config: {
         description:
           'DHA: Measure definitions (FUNC-QUAL-001) — measures the system supports',
@@ -328,7 +328,7 @@ exports.routes = (server) => {
     },
     {
       method: 'GET',
-      path: '/etl/fhir/MeasureReport',
+      path: '/fhir/MeasureReport',
       config: {
         // no auth override — inherits the build's global strategy, which is
         // cookie (JSESSIONID) auth on the deployed ETL and Basic on
@@ -417,7 +417,7 @@ exports.routes = (server) => {
     },
     {
       method: 'GET',
-      path: '/etl/fhir/Bundle',
+      path: '/fhir/Bundle',
       config: {
         description: 'DHA: MOH report as a FHIR Bundle (collection)',
         notes:

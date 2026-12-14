@@ -2879,9 +2879,9 @@ module.exports = (function () {
     },
     {
       method: 'GET',
-      path: '/etl/MOH-731-2023-report',
+      path: '/MOH-731-2023-report',
       config: {
-        auth: 'simple',
+        auth: 'default',
         plugins: {
           openmrsLocationAuthorizer: {
             locationParameter: [
@@ -2978,9 +2978,9 @@ module.exports = (function () {
     },
     {
       method: 'GET',
-      path: '/etl/MOH-731-2023-report/patient-list',
+      path: '/MOH-731-2023-report/patient-list',
       config: {
-        auth: 'simple',
+        auth: 'default',
         plugins: {
           hapiAuthorization: {
             role: privileges.canViewPatient
@@ -6535,9 +6535,9 @@ module.exports = (function () {
     },
     {
       method: 'GET',
-      path: '/etl/group-meeting-attendance',
+      path: '/group-meeting-attendance',
       config: {
-        auth: 'simple',
+        auth: 'default',
         plugins: {},
         handler: function (request, reply) {
           const cohortUuid = String(request.query.cohortUuid || '');
@@ -7137,9 +7137,9 @@ module.exports = (function () {
     },
     {
       method: 'GET',
-      path: '/etl/facility-providers',
+      path: '/facility-providers',
       config: {
-        auth: 'simple',
+        auth: 'default',
         handler: async function (request, reply) {
           const facilityProvidersService = new FacilityProvidersService();
           if (request.query.locationUuid) {

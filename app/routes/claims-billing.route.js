@@ -19,7 +19,7 @@ var Boom = require('boom');
 const routes = [
   {
     method: 'GET',
-    path: '/etl/facility/bills',
+    path: '/facility/bills',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -44,7 +44,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/patient/bill',
+    path: '/facility/patient/bill',
     config: {
       handler: async function (request, reply) {
         if (!request.query.visitUuid) {
@@ -69,7 +69,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/bill/patient/payment',
+    path: '/bill/patient/payment',
     config: {
       handler: async function (request, reply) {
         if (!request.query.billingDate || !request.query.patientUuid) {
@@ -97,7 +97,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/patient/diagnosis',
+    path: '/patient/diagnosis',
     config: {
       handler: async function (request, reply) {
         if (
@@ -133,7 +133,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/providers/licensed',
+    path: '/providers/licensed',
     config: {
       handler: async function (request, reply) {
         try {
@@ -155,7 +155,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/encounter-bills',
+    path: '/facility/encounter-bills',
     config: {
       handler: async function (request, reply) {
         if (
@@ -190,7 +190,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/maternity-diagnosis-doctor',
+    path: '/maternity-diagnosis-doctor',
     config: {
       handler: async function (request, reply) {
         if (!request.query.patientUuid || !request.query.billingDate) {
@@ -219,7 +219,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/pre-auth-bills',
+    path: '/facility/pre-auth-bills',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -247,7 +247,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/active-bill-visits',
+    path: '/facility/active-bill-visits',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -272,7 +272,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/active-cash-visits',
+    path: '/facility/active-cash-visits',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -297,7 +297,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/facility-bills',
+    path: '/facility/facility-bills',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -322,7 +322,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/facility/bill-line-item',
+    path: '/facility/bill-line-item',
     config: {
       handler: async function (request, reply) {
         if (!request.query.locationUuid || !request.query.billingDate) {
@@ -350,7 +350,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/patient/encounter-diagnosis',
+    path: '/patient/encounter-diagnosis',
     config: {
       handler: async function (request, reply) {
         if (
@@ -386,7 +386,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/patient/patient-visits',
+    path: '/patient/patient-visits',
     config: {
       handler: async function (request, reply) {
         if (

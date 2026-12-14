@@ -41,7 +41,7 @@ var inventoryReportSlugs = [
 function inventoryReportRoute(slug) {
   return {
     method: 'GET',
-    path: '/etl/odoo/inventory/reports/' + slug,
+    path: '/odoo/inventory/reports/' + slug,
     config: {
       handler: function (request, reply) {
         var q = request.query;
@@ -75,7 +75,7 @@ function inventoryReportRoute(slug) {
 var routes = [
   {
     method: 'GET',
-    path: '/etl/odoo/billing/patient/{patientId}',
+    path: '/odoo/billing/patient/{patientId}',
     config: {
       handler: function (request, reply) {
         odooProxyService
@@ -104,7 +104,7 @@ var routes = [
   },
   {
     method: 'GET',
-    path: '/etl/odoo/billing/orders',
+    path: '/odoo/billing/orders',
     config: {
       handler: function (request, reply) {
         var q = request.query;
@@ -162,7 +162,7 @@ var routes = [
   },
   {
     method: 'GET',
-    path: '/etl/odoo/billing/order/{id}',
+    path: '/odoo/billing/order/{id}',
     config: {
       handler: function (request, reply) {
         var orderId = parseInt(request.params.id, 10);
@@ -198,7 +198,7 @@ var routes = [
   },
   {
     method: 'GET',
-    path: '/etl/odoo/inventory/stock',
+    path: '/odoo/inventory/stock',
     config: {
       handler: function (request, reply) {
         var q = request.query;
@@ -230,7 +230,7 @@ var routes = [
   },
   {
     method: 'GET',
-    path: '/etl/odoo/inventory/batches',
+    path: '/odoo/inventory/batches',
     config: {
       handler: function (request, reply) {
         var q = request.query;
@@ -260,7 +260,7 @@ var routes = [
   },
   {
     method: 'GET',
-    path: '/etl/odoo/inventory/quantity',
+    path: '/odoo/inventory/quantity',
     config: {
       handler: function (request, reply) {
         var q = request.query;
@@ -297,7 +297,7 @@ var routes = [
   },
   {
     method: 'POST',
-    path: '/etl/odoo/inventory/dispense',
+    path: '/odoo/inventory/dispense',
     config: {
       handler: function (request, reply) {
         odooProxyService
@@ -334,7 +334,7 @@ var routes = [
   },
   {
     method: 'POST',
-    path: '/etl/odoo/inventory/reverse',
+    path: '/odoo/inventory/reverse',
     config: {
       handler: function (request, reply) {
         odooProxyService

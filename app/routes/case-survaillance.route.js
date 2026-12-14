@@ -9,7 +9,7 @@ const E = Math.E;
 const routes = [
   {
     method: 'GET',
-    path: '/etl/cs-case-surveillance',
+    path: '/cs-case-surveillance',
     config: {
       plugins: {
         hapiAuthorization: {
@@ -53,7 +53,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/cs-case-surveillance-patient-list',
+    path: '/cs-case-surveillance-patient-list',
     config: {
       plugins: {
         hapiAuthorization: {

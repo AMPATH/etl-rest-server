@@ -9,7 +9,7 @@ const {
 const routes = [
   {
     method: 'GET',
-    path: '/etl/dqa-dpr-report',
+    path: '/dqa-dpr-report',
     config: {
       plugins: {
         hapiAuthorization: {

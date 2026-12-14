@@ -9,7 +9,7 @@ var Boom = require('boom');
 const routes = [
   {
     method: 'GET',
-    path: '/etl/admissions/history/{patientUuid}',
+    path: '/admissions/history/{patientUuid}',
     config: {
       handler: async function (request, reply) {
         const patientUuid = request.params.patientUuid
@@ -32,7 +32,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/admissions/requests',
+    path: '/admissions/requests',
     config: {
       handler: async function (request, reply) {
         const locationUuid = request.query.locationUuid
@@ -55,7 +55,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/admissions/admitted',
+    path: '/admissions/admitted',
     config: {
       handler: async function (request, reply) {
         const locationUuid = request.query.locationUuid
@@ -78,7 +78,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/admissions/awaiting-dicharge',
+    path: '/admissions/awaiting-dicharge',
     config: {
       handler: async function (request, reply) {
         const locationUuid = request.query.locationUuid
@@ -102,7 +102,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/admission-locations',
+    path: '/admission-locations',
     config: {
       handler: async function (request, reply) {
         let defaultSessionLocationUuid = '18c343eb-b353-462a-9139-b16606e6b6c2'; // location test

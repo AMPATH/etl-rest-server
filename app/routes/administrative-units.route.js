@@ -2,7 +2,7 @@ import { AdministrativeUnitsDao } from '../../dao/location/AdministrativeUnitsDa
 const routes = [
   {
     method: 'GET',
-    path: '/etl/administrative-units',
+    path: '/administrative-units',
     config: {
       handler: function (request, reply) {
         let service = new AdministrativeUnitsDao();

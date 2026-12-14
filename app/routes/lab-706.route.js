@@ -50,7 +50,7 @@ function resolveMemberScope(indicators) {
 const routes = [
   {
     method: 'GET',
-    path: '/etl/lab-706',
+    path: '/lab-706',
     config: {
       plugins: {
         hapiAuthorization: {
@@ -94,7 +94,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/lab-706/patient-list',
+    path: '/lab-706/patient-list',
     config: {
       plugins: {
         hapiAuthorization: {

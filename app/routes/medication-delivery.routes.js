@@ -6,7 +6,7 @@ const Boom = require('boom');
 const routes = [
   {
     method: 'GET',
-    path: '/etl/medication-delivery-list',
+    path: '/medication-delivery-list',
     config: {
       plugins: {},
       handler: function (request, reply) {

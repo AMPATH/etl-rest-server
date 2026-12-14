@@ -9,7 +9,7 @@ var privileges = authorizer.getAllPrivileges();
 const routes = [
   {
     method: 'GET',
-    path: '/etl/moh-505',
+    path: '/moh-505',
     config: {
       plugins: {
         hapiAuthorization: {
@@ -53,7 +53,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/moh-505/patient-list',
+    path: '/moh-505/patient-list',
     config: {
       plugins: {
         hapiAuthorization: {

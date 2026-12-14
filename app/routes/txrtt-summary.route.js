@@ -8,7 +8,7 @@ const {
 const routes = [
   {
     method: 'GET',
-    path: '/etl/txrtt-summary',
+    path: '/txrtt-summary',
     config: {
       plugins: {
         hapiAuthorization: {
@@ -52,7 +52,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/txrtt-summary-patient-list',
+    path: '/txrtt-summary-patient-list',
     config: {
       plugins: {
         hapiAuthorization: {

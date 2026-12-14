@@ -12,7 +12,7 @@ const {
 const routes = [
   {
     method: 'GET',
-    path: '/etl/claims-dashboard',
+    path: '/claims-dashboard',
     config: {
       handler: function (request, reply) {
         if (request.query.locationUuids) {
@@ -65,7 +65,7 @@ const routes = [
   },
   {
     method: 'GET',
-    path: '/etl/claims-dahsboard-patient-list',
+    path: '/claims-dahsboard-patient-list',
     config: {
       handler: function (request, reply) {
         if (request.query.locationUuids) {

@@ -577,16 +577,10 @@ import * as service_queue_daily_aggregate from './json-reports/service-queue-dai
 import * as service_queue_daily_base from './json-reports/service-queue-daily-base.json';
 import * as service_queue_patient_list_template from './json-reports/service-queue-patient-list-template.json';
 
-//lab 706 blood chemistry report
-import * as lab_706_base from './json-reports/lab-706-base.json';
-import * as lab_706_aggregate from './json-reports/lab-706-aggregate.json';
-import * as lab_706_patient_list_template from './json-reports/lab-706-patient-list-template.json';
-import * as moh_706_report from './json-reports/moh-706/moh-706-report.json';
-
 //moh 505 report
-import * as moh_505_base from './json-reports/moh-505/moh-505-report-base.json';
-import * as moh_505_disaggregation from './json-reports/moh-505/aggregations/moh-505-report-disaggregation.json';
-import * as moh_505_report from './json-reports/moh-505/moh-505-report.json';
+// import * as moh_505_base from './json-reports/moh-505/moh-505-report-base.json';
+// import * as moh_505_disaggregation from './json-reports/moh-505/aggregations/moh-505-report-disaggregation.json';
+// import * as moh_505_report from './json-reports/moh-505/moh-505-report.json';
 
 import * as moh_710_report from './json-reports/moh-710/710-summary.json';
 import * as immunization_aggregate from './json-reports/moh-710/aggregations/immunization-aggregate.json';
@@ -2827,17 +2821,6 @@ export class BaseMysqlReport {
         case 'lab-706-patient-list-template':
           resolve({
             main: this.cloneJsonSchema(lab_706_patient_list_template)
-          });
-          break;
-        case 'MOH-505-report':
-          resolve({
-            main: this.cloneJsonSchema(moh_505_report)
-          });
-          break;
-        case 'moh505AgeDisaggregation':
-          resolve({
-            main: this.cloneJsonSchema(moh_505_disaggregation),
-            moh505ReportBase: this.cloneJsonSchema(moh_505_base)
           });
           break;
         case 'moh710Report':
