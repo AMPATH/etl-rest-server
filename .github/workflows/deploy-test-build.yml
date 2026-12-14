@@ -1,6 +1,5 @@
-# Build the Docker image for every branch, to check that it still builds.
-# The image is not pushed and nothing is deployed; images are published and
-# deployed only from master (deploy-beta.yml: tags beta and latest).
+# Build and publish ampathke/etl-services:$branch. Nothing is deployed:
+# the levant/nomad deploy calls were removed.
 name: Build test-build
 
 on:
@@ -9,8 +8,8 @@ on:
       - 'master'
 
 jobs:
-  build:
-    name: docker build
+  build_and_publish:
+    name: build & publish
 
     runs-on: ubuntu-latest
 
@@ -33,14 +32,27 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-buildx-
       - 
-        name: Build
+        name: Login to DockerHub
+        uses: docker/login-action@v1
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+      # And make it available for the builds
+      -
+        name: Extract branch name
+        shell: bash
+        run: echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
+        id: extract_branch
+      - 
+        name: Build and push
         id: docker_build
         uses: docker/build-push-action@v2
         with:
           context: .
           file: docker/etl-rest-server/Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
-          push: false
+          push: true
+          tags: ampathke/etl-services:${{ steps.extract_branch.outputs.branch }}
           cache-from: type=local,src=/tmp/.buildx-cache
           cache-to: type=local,dest=/tmp/.buildx-cache-new
         # This ugly bit is necessary if you don't want your cache to grow forever
@@ -51,3 +63,6 @@ jobs:
         run: |
           rm -rf /tmp/.buildx-cache
           mv /tmp/.buildx-cache-new /tmp/.buildx-cache
+      -
+        name: Image digest
+        run: echo ${{ steps.docker_build.outputs.digest }}
