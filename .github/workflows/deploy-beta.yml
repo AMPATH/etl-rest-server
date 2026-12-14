@@ -1,4 +1,6 @@
-name: Deploy beta
+# Build and publish ampathke/etl-services:beta and :latest from master.
+# Nothing is deployed: the levant/nomad deploy calls were removed.
+name: Publish beta
 on:
   push:
     branches: [master]
@@ -12,7 +14,7 @@ jobs:
       run: echo For security reasons, all pull requests need to be approved first before running any automated CI.
 
   build_and_publish:
-    name: Build Publish and Deploy Beta
+    name: Build and Publish Beta
 
     runs-on: ubuntu-latest
 
@@ -66,18 +68,3 @@ jobs:
       -
         name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
-      - 
-        name: Spin up ETL nomad job
-        uses: fjogeleit/http-request-action@master
-        with:
-          url: https://${{ secrets.AMPATH_CI_HOST }}/levant/deploy?branch=${{ steps.extract_branch.outputs.branch }}
-          method: "GET"
-          customHeaders: '{ "Accept": "application/json", "Content-Type": "application/json" }'
-      - 
-        name: Expose an external URL
-        uses: fjogeleit/http-request-action@master
-        with:
-          url: https://${{ secrets.AMPATH_CI_HOST }}/etl?branch=${{ steps.extract_branch.outputs.branch }}
-          method: "GET"
-          customHeaders: '{ "Accept": "application/json", "Content-Type": "application/json" }'
-
