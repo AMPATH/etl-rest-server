@@ -81,7 +81,12 @@ module.exports = {
   // ],
 
   // A map from regular expressions to module names or to arrays of module names that allow to stub out resources with a single module
-  // moduleNameMapper: {}
+  // Jest 26 does not read package.json "exports", which @hapi/hoek 11 uses for
+  // its subpath imports (e.g. require('@hapi/hoek/assert')). Node resolves
+  // these itself; this mapping is only for the test runner.
+  moduleNameMapper: {
+    '^@hapi/hoek/(?!lib/)(.+)$': '<rootDir>/node_modules/@hapi/hoek/lib/$1.js'
+  },
 
   // An array of regexp pattern strings, matched against all module paths before considered 'visible' to the module loader
   // modulePathIgnorePatterns: [],

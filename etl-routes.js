@@ -4355,7 +4355,9 @@ module.exports = (function () {
       path: '/etl/fileupload',
       config: {
         payload: {
-          maxBytes: 5000000
+          maxBytes: 5000000,
+          // hapi 16 parsed multipart bodies by default; hapi 21 needs opt-in.
+          multipart: { output: 'data' }
         },
         handler: function (request, reply) {
           let replyPayload = {};
