@@ -1,4 +1,4 @@
-# Build and publish ampathke/etl-services:$branch. Nothing is deployed:
+# Build and publish ampathke/etl-services:<branch> (/ becomes -). Nothing is deployed:
 # the levant/nomad deploy calls were removed.
 name: Build test-build
 
@@ -39,10 +39,14 @@ jobs:
           password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
       # And make it available for the builds
       -
-        name: Extract branch name
+        # Docker tags allow only [A-Za-z0-9_.-] (max 128, not starting with
+        # . or -), so fix/foo is published as fix-foo.
+        name: Image tag from branch name
         shell: bash
-        run: echo "##[set-output name=branch;]$(echo ${GITHUB_REF#refs/heads/})"
-        id: extract_branch
+        run: |
+          tag="$(printf '%s' "${GITHUB_REF#refs/heads/}" | tr -c 'A-Za-z0-9_.-' '-' | sed 's/^[.-]*//' | cut -c1-128)"
+          echo "tag=${tag:-branch}" >> "$GITHUB_OUTPUT"
+        id: image_tag
       - 
         name: Build and push
         id: docker_build
@@ -52,7 +56,7 @@ jobs:
           file: docker/etl-rest-server/Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
           push: true
-          tags: ampathke/etl-services:${{ steps.extract_branch.outputs.branch }}
+          tags: ampathke/etl-services:${{ steps.image_tag.outputs.tag }}
           cache-from: type=local,src=/tmp/.buildx-cache
           cache-to: type=local,dest=/tmp/.buildx-cache-new
         # This ugly bit is necessary if you don't want your cache to grow forever
