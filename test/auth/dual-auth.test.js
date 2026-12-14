@@ -87,6 +87,13 @@ beforeAll((done) => {
         { method: 'GET', path: '/etl/patient/{uuid}/vitals', handler: whoami },
         { method: 'GET', path: '/etl/only-prefixed', handler: whoami },
         { method: 'GET', path: '/unprefixed', handler: whoami },
+        // A root catch-all matches every path; it must not stop rewrites.
+        {
+          method: 'GET',
+          path: '/{param*}',
+          config: { auth: false },
+          handler: (request, reply) => reply('catch-all')
+        },
         {
           method: 'GET',
           path: '/etl/public',
@@ -184,9 +191,9 @@ describe('/etl prefix compatibility', () => {
     expect(res.result.path).toBe('/unprefixed');
   });
 
-  test('an unknown path is still a 404', async () => {
+  test('an unknown path still falls to the catch-all', async () => {
     const res = await inject('/does-not-exist');
-    expect(res.statusCode).toBe(404);
+    expect(res.result).toBe('catch-all');
   });
 
   test('CORS preflight for an unprefixed path is matched to the /etl route', async () => {
