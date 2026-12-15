@@ -105,20 +105,10 @@ const routes = [
     path: '/etl/admission-locations',
     config: {
       handler: async function (request, reply) {
-        let defaultSessionLocationUuid = '18c343eb-b353-462a-9139-b16606e6b6c2'; // location test
-        let sessionLocationUuid = null;
-        const sessionLocation =
-          request.auth.credentials?.sessionLocation || null;
-        if (sessionLocation) {
-          if (sessionLocation.uuid) {
-            sessionLocationUuid = sessionLocation.uuid;
-          }
-        }
-        console.log(`session location uuid`, sessionLocationUuid);
+        const query = request.query ?? '';
+        const admissionWardName = query['q'] ?? 'N/A';
         try {
-          const results = await getAdmissionLocations(
-            sessionLocationUuid ?? defaultSessionLocationUuid
-          );
+          const results = await getAdmissionLocations(admissionWardName);
           reply(results || []);
         } catch (error) {
           reply(Boom.badRequest());
