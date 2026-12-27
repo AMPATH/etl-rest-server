@@ -660,12 +660,14 @@ function getActiveCashVisits(locationUuid, billingDate) {
     cr.identifier AS 'cr_id',
     v.visit_id,
     v.uuid as visit_uuid,
-                    v.date_started,
-                    v.date_stopped,
-                    v.location_id,
-                    va.value_reference,
-                    vt.name as visit_type,
-                    vt.uuid as visit_type_uuid                
+    v.date_started,
+    v.date_stopped,
+    v.location_id,
+    va.value_reference,
+    vt.name as visit_type,
+    vt.uuid as visit_type_uuid,     
+    cr.identifier AS 'identifiers',
+    cpm.name as payment_method           
 FROM
     amrs.visit v
 		JOIN 
@@ -687,11 +689,22 @@ FROM
     amrs.patient_identifier id ON (id.patient_id = v.patient_id
         AND id.identifier_type = 5
         AND id.voided = 0)
+        JOIN 
+	amrs.cashier_payment_mode cpm ON cpm.uuid = va.value_reference AND cpm.retired = 0
 WHERE
       DATE(v.date_started) = '${billingDate}'
                   AND l.uuid = '${locationUuid}'
-        AND v.voided = 0 AND v.date_stopped IS NULL
-        AND NOT EXISTS ( SELECT 1 FROM amrs.cashier_bill cb WHERE cb.patient_id = v.patient_id AND DATE(cb.date_created) = DATE(v.date_started) AND cb.voided = 0 )
+      AND v.voided = 0
+      AND va.value_reference IN ('0fef5b74-ffb3-44f3-a832-3f958c2c5a9e', '016c78b7-b97b-45f2-bb92-f7002213cb32', 'df11d0e9-782b-4a5d-8bf9-0ef6f25147d6', '63eff7a4-6f82-43c4-a333-dbcc58fe9f74', '69ba50ac-2ac0-4d60-9291-ec9fc2f7fd08', '6e876d1e-6b71-4cb6-8aba-6ed5646d4bef')
+      -- EXCLUDE VISITS THAT ALREADY HAVE A BILL
+                  AND NOT EXISTS (
+                  SELECT 1
+                  FROM amrs.cashier_bill cb
+                  WHERE cb.patient_id = v.patient_id
+                    AND DATE(cb.date_created) = DATE(v.date_started)
+                    AND cb.voided = 0
+			)
+      AND v.date_stopped IS NULL
 GROUP BY v.patient_id
 ORDER BY v.date_started ASC`;
     const queryParts = {
@@ -1110,7 +1123,9 @@ function getPatientVisitBills(visitUuid) {
       ELSE 0
     END AS has_claim_line,
     cb.receipt_number,
-    bo.protocal_code
+    bo.protocal_code,
+    bo.prescription_status,
+    bo.dispense_status
 FROM
 amrs.visit v
 	 JOIN
